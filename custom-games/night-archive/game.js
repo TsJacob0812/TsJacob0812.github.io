@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 const canvas = document.querySelector("#game");
+const gameShell = document.querySelector(".game-shell");
 const overlay = document.querySelector("#game-overlay");
 const startButton = document.querySelector("#start-button");
 const overlayEyebrow = document.querySelector("#overlay-eyebrow");
@@ -2557,6 +2558,11 @@ function beginGame() {
   overlay.hidden = true;
   startGameAudio();
   canvas.focus();
+  if (document.fullscreenEnabled && !document.fullscreenElement) {
+    gameShell.requestFullscreen().catch(() => {
+      showMessage("Fullscreen unavailable — playing in the browser window.");
+    });
+  }
   requestLookLock();
 }
 
@@ -2994,6 +3000,7 @@ function resizeRenderer() {
 }
 
 window.addEventListener("resize", resizeRenderer);
+document.addEventListener("fullscreenchange", resizeRenderer);
 resizeRenderer();
 updateCamera();
 requestAnimationFrame(frame);

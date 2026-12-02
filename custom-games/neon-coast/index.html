@@ -1,13 +1,10 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Drive a complete coastal loop from Neon Coast through beaches and mountains, across a dam, and back to the city."
-    />
-    <title>Neon Coast — Open Road</title>
+    <meta name="description" content="Drive a complete coastal loop from Neon Coast through beaches and mountains, across a dam, and back to the city." />
+    <title>𝔉𝔩𝔬𝔯𝔦𝔡𝔞 𝔠𝔯𝔲𝔦𝔰𝔢</title>
     <link rel="stylesheet" href="game.css" />
     <script type="importmap">
       {
@@ -18,55 +15,45 @@
     </script>
     <script type="module" src="game.js"></script>
   </head>
+
   <body>
     <main class="game-shell">
       <header class="page-header">
         <a class="back-link" href="../../portfolio.html">← Portfolio</a>
-        <p class="eyebrow">CITY TO COAST DRIVE · WHEEL-FREE HOVER COUPE</p>
-        <h1>Neon Coast</h1>
+        <p class="eyebrow">𝒞𝐼𝒯𝒴 𝒯𝒪 𝒞𝒪𝒜𝒮𝒯 𝒟𝑅𝐼𝒱𝐸 · 𝒲𝐻𝐸𝐸𝐿-𝐹𝑅𝐸𝐸 𝐻𝒪𝒱𝐸𝑅 𝒞𝒪𝒰𝒫𝐸</p>
+        <h1>𝔉𝔩𝔬𝔯𝔦𝔡𝔞 𝔠𝔯𝔲𝔦𝔰𝔢</h1>
         <p class="subtitle">City streets, beach roads, mountain passes, and a loop across the dam.</p>
       </header>
 
       <section class="game-frame" aria-label="Neon Coast driving game">
         <div class="game-hud">
           <div class="speedometer" aria-live="polite">
-            <strong id="speed">000</strong>
-            <span>MPH</span>
+            <strong id="speed">𝟘𝟘𝟘</strong>
+            <span>𝓜𝓟𝓗</span>
           </div>
           <div class="hud-center">
             <span class="hud-label">AREA</span>
-            <strong id="district">NEON COAST</strong>
+            <strong id="district">𝔉𝔩𝔬𝔯𝔦𝔡𝔞 𝔠𝔯𝔲𝔦𝔰𝔢</strong>
             <small id="day-phase">MORNING · 05:00</small>
           </div>
           <div class="drive-status">
-            <span class="hud-label">TRANSMISSION</span>
+            <span class="hud-label">𝒯𝑅𝒜𝒩𝒮𝑀𝐼𝒮𝒮𝐼𝒪𝒩</span>
             <strong id="gear">P</strong>
           </div>
         </div>
-        <button
-          class="lights-toggle"
-          id="lights-toggle"
-          type="button"
-          aria-pressed="false"
-          title="Turn headlights on (L)"
-        >
+        <button class="lights-toggle" id="lights-toggle" type="button" aria-pressed="false" title="Turn headlights on (L)">
           <span aria-hidden="true">◉</span>
           <span id="lights-label">Lights off</span>
         </button>
 
         <div class="canvas-wrap">
-          <canvas
-            id="drive-view"
-            role="img"
-            aria-label="Third-person 3D view behind a red muscle coupe. Drag to look around the car."
-          ></canvas>
+          <canvas id="drive-view" role="img" aria-label="Third-person 3D view behind a red muscle coupe. Drag to look around the car."></canvas>
           <div class="game-overlay" id="start-overlay">
             <div class="overlay-card">
-              <p class="eyebrow">THE CITY IS YOURS</p>
-              <h2>Take the scenic route.</h2>
+              <p class="eyebrow">𝒯𝐻𝐸 𝒞𝐼𝒯𝒴 𝐼𝒮 𝒴𝒪𝒰𝑅𝒮</p>
+              <h2>𝔗𝔞𝔨𝔢 𝔱𝔥𝔢 𝔰𝔠𝔢𝔫𝔦𝔠 𝔯𝔬𝔲𝔱𝔢.</h2>
               <p>
-                Start in a wheel-free red hover coupe, drive onto the beach, climb through
-                the mountains, cross the dam, and follow the loop back to downtown.
+                Start in a detailed red muscle car with working wheels, drive onto the beach, climb through the mountains, cross the dam, and follow the loop back to downtown.
               </p>
               <button class="primary-button" id="start-button" type="button">Start driving</button>
             </div>
@@ -77,7 +64,7 @@
         <div class="game-controls">
           <p><kbd>W</kbd>/<kbd>↑</kbd> accelerate · <kbd>S</kbd>/<kbd>↓</kbd> brake / reverse</p>
           <p><kbd>A</kbd>/<kbd>D</kbd> steer · hold <kbd>Space</kbd> to drift · <kbd>Shift</kbd> boost</p>
-          <p class="look-hint">Hold and drag to look around · press <kbd>L</kbd> or tap Lights</p>
+          <p class="look-hint">Hold and drag to look around · <kbd>L</kbd> Lights · <kbd>R</kbd> recover after a crash</p>
           <div class="touch-controls" aria-label="Touch driving controls">
             <button type="button" data-control="left" aria-label="Steer left">←</button>
             <button type="button" data-control="brake" aria-label="Brake and reverse">−</button>
@@ -88,9 +75,7 @@
         </div>
       </section>
 
-      <p class="game-note">
-        Find glowing boost pads along the loop. Hold Space (or the drift button) while turning to slide and kick up tire smoke.
-      </p>
+      <p class="game-note">Find glowing boost pads along the loop. Hold Space (or the drift button) while turning to slide and kick up tire smoke.</p>
     </main>
   </body>
 </html>

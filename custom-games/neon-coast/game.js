@@ -15,7 +15,11 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog("#9dbbc4", 300, 2400);
 
 const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 2600);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: "high-performance",
+});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -31,11 +35,14 @@ const sunlight = new THREE.DirectionalLight("#ffe0b0", 2.4);
 sunlight.position.set(-180, 260, 100);
 sunlight.castShadow = true;
 sunlight.shadow.mapSize.set(2048, 2048);
-sunlight.shadow.camera.far = 600;
-sunlight.shadow.camera.left = -180;
-sunlight.shadow.camera.right = 180;
-sunlight.shadow.camera.top = 180;
-sunlight.shadow.camera.bottom = -180;
+sunlight.shadow.camera.near = 1;
+sunlight.shadow.camera.far = 1200;
+sunlight.shadow.camera.left = -140;
+sunlight.shadow.camera.right = 140;
+sunlight.shadow.camera.top = 140;
+sunlight.shadow.camera.bottom = -140;
+sunlight.shadow.camera.updateProjectionMatrix();
+sunlight.shadow.radius = 3;
 sunlight.shadow.bias = -0.00015;
 sunlight.shadow.normalBias = 0.035;
 scene.add(sunlight);
@@ -99,7 +106,7 @@ const sky = new THREE.Mesh(
         vec3 color = mix(uHorizon, uTop, gradient);
 
         vec2 cloudUv = direction.xz / max(direction.y + 0.42, 0.24);
-        float clouds = noise(cloudUv * 4.2 + vec2(uTime * 0.0015, -uTime * 0.0007));
+        float clouds = noise(cloudUv * 4.2 + vec2(uTime * 0.00015, -uTime * 0.00007));
         float cloudMask = smoothstep(0.53, 0.76, clouds) * (1.0 - smoothstep(0.25, 0.82, direction.y));
         vec3 cloudColor = mix(uHorizon * 1.15, vec3(0.92, 0.96, 1.0), smoothstep(0.08, 0.65, direction.y));
         color = mix(color, cloudColor, cloudMask * (0.25 + 0.45 * (1.0 - uNight)));
@@ -133,17 +140,31 @@ scene.add(sky);
 
 const materials = {
   grass: new THREE.MeshStandardMaterial({ color: "#52634e", roughness: 1 }),
-  asphalt: new THREE.MeshStandardMaterial({ color: "#30363b", roughness: 0.94 }),
+  asphalt: new THREE.MeshStandardMaterial({
+    color: "#30363b",
+    roughness: 0.94,
+  }),
   sidewalk: new THREE.MeshStandardMaterial({ color: "#888d88", roughness: 1 }),
   line: new THREE.MeshStandardMaterial({ color: "#e8d8a4", roughness: 1 }),
   sand: new THREE.MeshStandardMaterial({ color: "#c5a873", roughness: 1 }),
-  water: new THREE.MeshStandardMaterial({ color: "#367f91", roughness: 0.28, metalness: 0.16 }),
+  water: new THREE.MeshStandardMaterial({
+    color: "#367f91",
+    roughness: 0.28,
+    metalness: 0.16,
+  }),
   foam: new THREE.MeshStandardMaterial({ color: "#c6e2d7", roughness: 0.72 }),
-  mountain: ["#58655d", "#68736a", "#77796d", "#4d5a55"].map((color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 1 }),
+  mountain: ["#58655d", "#68736a", "#77796d", "#4d5a55"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 1 }),
   ),
-  concrete: new THREE.MeshStandardMaterial({ color: "#929891", roughness: 0.88 }),
-  damDetail: new THREE.MeshStandardMaterial({ color: "#414a4a", roughness: 0.62, metalness: 0.2 }),
+  concrete: new THREE.MeshStandardMaterial({
+    color: "#929891",
+    roughness: 0.88,
+  }),
+  damDetail: new THREE.MeshStandardMaterial({
+    color: "#414a4a",
+    roughness: 0.62,
+    metalness: 0.2,
+  }),
   bridgeSteel: new THREE.MeshStandardMaterial({
     color: "#53636a",
     metalness: 0.74,
@@ -163,11 +184,11 @@ const materials = {
   }),
   palmTrunk: new THREE.MeshStandardMaterial({ color: "#72563a", roughness: 1 }),
   palmLeaf: new THREE.MeshStandardMaterial({ color: "#46644a", roughness: 1 }),
-  house: ["#c89468", "#d9c7a2", "#718995", "#b7ba9b", "#bb7863"].map((color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.92 }),
+  house: ["#c89468", "#d9c7a2", "#718995", "#b7ba9b", "#bb7863"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }),
   ),
-  roof: ["#714b3c", "#4c5353", "#8b6042"].map((color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.88 }),
+  roof: ["#714b3c", "#4c5353", "#8b6042"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }),
   ),
   door: new THREE.MeshStandardMaterial({ color: "#49392e", roughness: 0.92 }),
   lamp: new THREE.MeshStandardMaterial({
@@ -181,17 +202,55 @@ const materials = {
     emissiveIntensity: 0,
     roughness: 0.2,
   }),
-  parkedCar: ["#c9343d", "#d7d2c4", "#397e96", "#d4a547", "#46535c"].map((color) =>
-    new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.36 }),
+  parkedCar: ["#c9343d", "#d7d2c4", "#397e96", "#d4a547", "#46535c"].map(
+    (color) =>
+      new THREE.MeshStandardMaterial({
+        color,
+        metalness: 0.35,
+        roughness: 0.36,
+      }),
   ),
   carGlass: new THREE.MeshStandardMaterial({
     color: "#253b45",
     metalness: 0.22,
     roughness: 0.2,
   }),
+  pedestrianShirts: ["#e07c52", "#4d9b91", "#d0ad51", "#727fc0", "#b86478"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.82 }),
+  ),
+  pedestrianPants: new THREE.MeshStandardMaterial({ color: "#303947", roughness: 0.9 }),
+  pedestrianSkin: new THREE.MeshStandardMaterial({ color: "#b88161", roughness: 0.86 }),
+  wave: new THREE.MeshBasicMaterial({
+    color: "#d8f6f1",
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  }),
+  boostTrail: new THREE.MeshBasicMaterial({
+    color: "#ff2638",
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  }),
   rubber: new THREE.MeshStandardMaterial({ color: "#17191b", roughness: 0.86 }),
-  building: ["#6b737a", "#827b73", "#a09583", "#646d77", "#8a8580"].map((color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.84 }),
+  building: ["#6b737a", "#827b73", "#a09583", "#646d77", "#8a8580"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.84 }),
+  ),
+  storefront: ["#d9b795", "#c5d0c5", "#cbb9a7", "#b8c5cb", "#d0b1a3"].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }),
+  ),
+  awning: ["#d65b45", "#397c85", "#d3a13e", "#647d55", "#84638c"].map(
+    (color) =>
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.76,
+        metalness: 0.04,
+      }),
   ),
   glass: new THREE.MeshStandardMaterial({
     color: "#71919c",
@@ -259,22 +318,126 @@ materials.concrete.map = makeGrainTexture({ flecks: 2100, grooves: true });
 materials.concrete.map.repeat.set(5, 5);
 materials.concrete.needsUpdate = true;
 
-const worldHalfWidth = 1120;
-const northBoundary = 720;
-const southBoundary = -2100;
+const glareCanvas = document.createElement("canvas");
+glareCanvas.width = 128;
+glareCanvas.height = 128;
+const glareContext = glareCanvas.getContext("2d");
+if (!glareContext) throw new Error("Could not create vehicle light glare.");
+const glareGradient = glareContext.createRadialGradient(64, 64, 2, 64, 64, 64);
+glareGradient.addColorStop(0, "rgba(255,255,255,1)");
+glareGradient.addColorStop(0.12, "rgba(255,255,255,0.78)");
+glareGradient.addColorStop(0.38, "rgba(255,255,255,0.22)");
+glareGradient.addColorStop(1, "rgba(255,255,255,0)");
+glareContext.fillStyle = glareGradient;
+glareContext.fillRect(0, 0, 128, 128);
+const glareTexture = new THREE.CanvasTexture(glareCanvas);
+glareTexture.colorSpace = THREE.SRGBColorSpace;
+
+function addLightGlare(parent, color, position, size) {
+  const material = new THREE.SpriteMaterial({
+    map: glareTexture,
+    color,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.position.set(...position);
+  sprite.scale.set(size, size, 1);
+  parent.add(sprite);
+  return sprite;
+}
+
+const worldHalfWidth = 1240;
+const northBoundary = 880;
+const southBoundary = -1530;
 const roadWidth = 26;
+const damWallZ = -1450;
+const MAX_DISPLAY_SPEED_MPH = 700;
+const MAX_DRIVE_SPEED = MAX_DISPLAY_SPEED_MPH / 2.25;
+const GEARS = 10;
+const MPH_PER_GEAR = MAX_DISPLAY_SPEED_MPH / GEARS;
 const obstacles = [];
 const streetlightFixtures = [];
 const bridgeAccentLights = [];
+const trafficCars = [];
+const pedestrians = [];
+const beachWaves = [];
+const boostTrails = [];
+const boostTrailGeometry = new THREE.BoxGeometry(0.58, 0.12, 1);
+let boostTrailTimer = 0;
+let waveClock = 0;
 const DAY_PHASE_SECONDS = 5 * 60;
 const DAY_CYCLE_SECONDS = DAY_PHASE_SECONDS * 6;
 const dayPhases = [
-  { name: "MORNING", top: "#567eac", horizon: "#f7bd91", sun: "#ffd1a0", sky: "#b4d2ec", ground: "#58544d", intensity: 1.45, elevation: 0.16, night: 0 },
-  { name: "LATE MORNING", top: "#3d93cf", horizon: "#d8efff", sun: "#fff2d6", sky: "#c8e8ff", ground: "#68765d", intensity: 2.45, elevation: 0.62, night: 0 },
-  { name: "NOON", top: "#327fc4", horizon: "#d9efff", sun: "#fff9e7", sky: "#d3ecff", ground: "#717b62", intensity: 2.9, elevation: 0.94, night: 0 },
-  { name: "AFTERNOON", top: "#5484ac", horizon: "#f5d0a6", sun: "#ffdda9", sky: "#bed7e8", ground: "#655e50", intensity: 2.05, elevation: 0.52, night: 0 },
-  { name: "EVENING", top: "#4b527a", horizon: "#f08c76", sun: "#ffb17a", sky: "#a9a0b7", ground: "#48434c", intensity: 0.78, elevation: 0.06, night: 0.42 },
-  { name: "NIGHT", top: "#101b38", horizon: "#334466", sun: "#a9c5ff", sky: "#7589b4", ground: "#222b3c", intensity: 0.12, elevation: -0.5, night: 1 },
+  {
+    name: "MORNING",
+    top: "#527aa9",
+    horizon: "#f8a879",
+    sun: "#ffd0a0",
+    sky: "#a9c7e5",
+    ground: "#514b43",
+    intensity: 1.8,
+    elevation: 0.2,
+    night: 0,
+  },
+  {
+    name: "LATE MORNING",
+    top: "#2786d0",
+    horizon: "#c8eaff",
+    sun: "#fff2d6",
+    sky: "#b5dfff",
+    ground: "#607754",
+    intensity: 2.8,
+    elevation: 0.62,
+    night: 0,
+  },
+  {
+    name: "NOON",
+    top: "#1678ce",
+    horizon: "#d5efff",
+    sun: "#fff9e7",
+    sky: "#c4e6ff",
+    ground: "#70815d",
+    intensity: 3.3,
+    elevation: 0.94,
+    night: 0,
+  },
+  {
+    name: "AFTERNOON",
+    top: "#547ca0",
+    horizon: "#ffd096",
+    sun: "#ffbd79",
+    sky: "#c4d1dc",
+    ground: "#645747",
+    intensity: 2.3,
+    elevation: 0.48,
+    night: 0,
+  },
+  {
+    name: "EVENING",
+    top: "#34385e",
+    horizon: "#ef735c",
+    sun: "#ff9b61",
+    sky: "#77718b",
+    ground: "#332d35",
+    intensity: 0.52,
+    elevation: 0.025,
+    night: 0.72,
+  },
+  {
+    name: "NIGHT",
+    top: "#010207",
+    horizon: "#03050a",
+    sun: "#111a2b",
+    sky: "#080b12",
+    ground: "#030405",
+    intensity: 0.002,
+    elevation: -0.58,
+    night: 1,
+  },
 ];
 const dayPalette = dayPhases.map((phase) => ({
   ...phase,
@@ -293,7 +456,10 @@ const dayScratch = {
 };
 
 function box(parent, width, height, depth, material, position, options = {}) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, depth),
+    material,
+  );
   mesh.position.set(...position);
   mesh.castShadow = options.castShadow ?? false;
   mesh.receiveShadow = options.receiveShadow ?? false;
@@ -302,20 +468,24 @@ function box(parent, width, height, depth, material, position, options = {}) {
 }
 
 function addGround(width, depth, material, x, z, y = -0.08) {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, depth),
+    material,
+  );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(x, y, z);
   ground.receiveShadow = true;
   scene.add(ground);
 }
 
-function addGroundRect(left, right, bottom, top, material) {
+function addGroundRect(left, right, bottom, top, material, y = -0.08) {
   addGround(
     right - left,
     top - bottom,
     material,
     (left + right) / 2,
     (bottom + top) / 2,
+    y,
   );
 }
 
@@ -361,12 +531,12 @@ function createRibbon(curve, width, material, heightOffset, segments = 700) {
     const tangent = curve.getTangentAt(t);
     const side = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize();
     positions.push(
-      point.x + side.x * width / 2,
+      point.x + (side.x * width) / 2,
       point.y + heightOffset,
-      point.z + side.z * width / 2,
-      point.x - side.x * width / 2,
+      point.z + (side.z * width) / 2,
+      point.x - (side.x * width) / 2,
       point.y + heightOffset,
-      point.z - side.z * width / 2,
+      point.z - (side.z * width) / 2,
     );
     uvs.push(
       (t * curveLength) / textureLength,
@@ -376,11 +546,21 @@ function createRibbon(curve, width, material, heightOffset, segments = 700) {
     );
     if (index < segments) {
       const current = index * 2;
-      indices.push(current, current + 1, current + 2, current + 1, current + 3, current + 2);
+      indices.push(
+        current,
+        current + 1,
+        current + 2,
+        current + 1,
+        current + 3,
+        current + 2,
+      );
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
@@ -405,7 +585,10 @@ function addHouse(x, z, style = 0) {
     depth,
     materials.house[style % materials.house.length],
     [0, wallHeight / 2 + 0.35, 0],
-    { castShadow: true, receiveShadow: true },
+    {
+      castShadow: true,
+      receiveShadow: true,
+    },
   );
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(width * 0.78, roofHeight, 4, 1, true),
@@ -418,9 +601,50 @@ function addHouse(x, z, style = 0) {
   house.add(roof);
 
   for (const side of [-1, 1]) {
-    box(house, 4.2, 4.2, 0.2, materials.glass, [side * 7, wallHeight * 0.62, depth / 2 + 0.12]);
+    box(house, 4.2, 4.2, 0.2, materials.glass, [
+      side * 7,
+      wallHeight * 0.62,
+      depth / 2 + 0.12,
+    ]);
+    box(house, 0.2, 4.2, 4.2, materials.glass, [
+      side * (width / 2 + 0.12),
+      wallHeight * 0.62,
+      0,
+    ]);
   }
   box(house, 5, 8, 0.24, materials.door, [0, 4.35, depth / 2 + 0.14]);
+  box(house, 8, 0.7, 5, materials.roof[style % materials.roof.length], [
+    0,
+    wallHeight + 0.55,
+    depth / 2 + 2.3,
+  ]);
+  box(house, 8, 0.28, 1.4, materials.sidewalk, [
+    0,
+    0.5,
+    depth / 2 + 3.2,
+  ]);
+  box(house, 7, 0.25, 7, materials.concrete, [
+    style % 2 === 0 ? -9 : 9,
+    0.16,
+    -depth / 2 - 5,
+  ]);
+  for (const side of [-1, 1]) {
+    const planter = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.9, 2.2),
+      materials.palmTrunk,
+    );
+    planter.position.set(side * 9, 0.56, depth / 2 + 3.8);
+    planter.castShadow = true;
+    house.add(planter);
+    const shrub = new THREE.Mesh(
+      new THREE.SphereGeometry(1.25, 8, 6),
+      materials.tree,
+    );
+    shrub.position.set(side * 9, 1.65, depth / 2 + 3.8);
+    shrub.scale.set(1.3, 0.8, 0.9);
+    shrub.castShadow = true;
+    house.add(shrub);
+  }
   scene.add(house);
   obstacles.push({ x, z, halfWidth: width / 2 + 1, halfDepth: depth / 2 + 1 });
 }
@@ -429,54 +653,837 @@ function addBuilding(x, z, style = 0) {
   const width = 42;
   const depth = 36;
   const height = 28 + style * 4;
-  box(scene, width, height, depth, materials.building[style % materials.building.length], [x, height / 2, z], {
+  box(
+    scene,
+    width,
+    height,
+    depth,
+    materials.building[style % materials.building.length],
+    [x, height / 2, z],
+    {
+      castShadow: true,
+      receiveShadow: true,
+    },
+  );
+  box(scene, width + 5, 0.45, depth + 5, materials.sidewalk, [x, 0.22, z], {
     castShadow: true,
     receiveShadow: true,
   });
-  box(scene, width + 1, 0.4, depth + 1, materials.sidewalk, [x, 0.2, z]);
-  box(scene, width + 1, 1.4, depth + 0.8, materials.damDetail, [x, 0.9, z + depth / 2 + 0.15]);
-  for (let floor = 0; floor < 2; floor += 1) {
-    for (const windowX of [-13, 0, 13]) {
-      box(
-        scene,
-        5,
-        5,
-        0.18,
-        materials.glass,
-        [x + windowX, 7 + floor * 11, z + depth / 2 + 0.1],
-      );
+  box(scene, width + 2, 0.8, depth + 2, materials.damDetail, [
+    x,
+    height + 0.4,
+    z,
+  ]);
+  for (let floor = 0; floor < Math.floor(height / 8); floor += 1) {
+    const windowY = 5 + floor * 8;
+    for (const windowX of [-14, 0, 14]) {
+      for (const side of [-1, 1]) {
+        box(scene, 6, 4.5, 0.18, materials.glass, [
+          x + windowX,
+          windowY,
+          z + side * (depth / 2 + 0.11),
+        ]);
+        box(scene, 0.18, 4.5, 5.5, materials.glass, [
+          x + side * (width / 2 + 0.11),
+          windowY,
+          z + windowX * 0.9,
+        ]);
+      }
     }
+  }
+  for (const side of [-1, 1]) {
+    box(scene, width + 2, 0.38, 0.35, materials.concrete, [
+      x,
+      height + 0.9,
+      z + side * (depth / 2 + 0.1),
+    ]);
+    box(scene, 0.35, 0.38, depth + 2, materials.concrete, [
+      x + side * (width / 2 + 0.1),
+      height + 0.9,
+      z,
+    ]);
+  }
+  box(scene, 12, 1.2, 8, materials.bridgeSteel, [x, height + 1.4, z], {
+    castShadow: true,
+  });
+  for (const side of [-1, 1]) {
+    box(scene, 7, 1.4, 0.25, materials.lamp, [
+      x + side * 12,
+      2.2,
+      z + depth / 2 + 0.25,
+    ]);
   }
   obstacles.push({ x, z, halfWidth: width / 2 + 1, halfDepth: depth / 2 + 1 });
 }
 
-function addParkedCar(x, z, yaw, colorIndex) {
-  const car = new THREE.Group();
-  car.position.set(x, 0, z);
-  car.rotation.y = yaw;
-  box(car, 2.05, 0.62, 4.5, materials.parkedCar[colorIndex % materials.parkedCar.length], [0, 0.82, 0], {
+function addShopSign(parent, title, subtitle, color) {
+  const signCanvas = document.createElement("canvas");
+  signCanvas.width = 512;
+  signCanvas.height = 144;
+  const context = signCanvas.getContext("2d");
+  if (!context) throw new Error("Could not create storefront sign.");
+
+  context.fillStyle = "#13242a";
+  context.fillRect(0, 0, signCanvas.width, signCanvas.height);
+  context.fillStyle = color;
+  context.fillRect(9, 9, signCanvas.width - 18, signCanvas.height - 18);
+  context.fillStyle = "#142127";
+  context.fillRect(17, 17, signCanvas.width - 34, signCanvas.height - 34);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#fff4db";
+  context.font = "700 50px Arial, sans-serif";
+  context.fillText(title, 256, 63, 450);
+  context.fillStyle = color;
+  context.font = "600 19px Arial, sans-serif";
+  context.fillText(subtitle, 256, 108, 450);
+
+  const texture = new THREE.CanvasTexture(signCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(15, 4.2),
+    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }),
+  );
+  parent.add(sign);
+  return sign;
+}
+
+function addStorefront(x, z, roadSide, style) {
+  const shop = new THREE.Group();
+  shop.position.set(x, 0, z);
+  const width = 42;
+  const depth = 26;
+  const height = 17;
+  const faceZ = roadSide * (depth / 2 + 0.12);
+  const businesses = [
+    ["COAST MART", "GROCERIES · ICE · SUNDRIES"],
+    ["TIDE & TIRE", "TIRES · SERVICE · ALIGNMENT"],
+    ["PALM MARKET", "FRESH FOOD · OPEN DAILY"],
+    ["SAND BAR", "COFFEE · JUICE · BREAKFAST"],
+    ["BOARDWALK", "SURF · SKATE · BEACHWEAR"],
+    ["SUNSET AUTO", "PARTS · REPAIRS · TOWING"],
+    ["CORNER DELI", "SANDWICHES · COLD DRINKS"],
+    ["HARBOR SUPPLY", "HARDWARE · MARINE GOODS"],
+  ];
+  const [title, subtitle] = businesses[style % businesses.length];
+  const awningMaterial = materials.awning[style % materials.awning.length];
+  box(
+    shop,
+    width,
+    height,
+    depth,
+    materials.storefront[style % materials.storefront.length],
+    [0, height / 2 + 0.25, 0],
+    { castShadow: true, receiveShadow: true },
+  );
+  box(shop, width + 3, 0.45, depth + 3, materials.sidewalk, [0, 0.22, 0], {
     castShadow: true,
     receiveShadow: true,
   });
-  box(car, 1.66, 0.68, 2.15, materials.carGlass, [0, 1.42, -0.1], { castShadow: true });
+  box(shop, width + 1, 0.65, depth + 1, materials.damDetail, [
+    0,
+    height + 0.55,
+    0,
+  ]);
+  box(shop, width + 3, 0.65, 3.2, awningMaterial, [
+    0,
+    12.6,
+    roadSide * (depth / 2 + 1.4),
+  ]);
+  for (const windowX of [-13, 0, 13]) {
+    box(shop, 9, 6.6, 0.3, materials.glass, [
+      windowX,
+      7.2,
+      faceZ,
+    ]);
+    box(shop, 0.22, 6.8, 0.5, materials.bridgeSteel, [
+      windowX - 4.7,
+      7.2,
+      faceZ,
+    ]);
+    box(shop, 0.22, 6.8, 0.5, materials.bridgeSteel, [
+      windowX + 4.7,
+      7.2,
+      faceZ,
+    ]);
+  }
+  box(shop, 5.2, 8.5, 0.4, materials.door, [
+    0,
+    4.8,
+    faceZ,
+  ]);
+  for (const xPost of [-19, 19]) {
+    box(shop, 0.9, 11, 0.9, materials.concrete, [
+      xPost,
+      5.7,
+      roadSide * (depth / 2 + 1.2),
+    ], { castShadow: true });
+  }
+  const sign = addShopSign(shop, title, subtitle, ["#e87551", "#57a1a0", "#dfa943", "#768f65"][style % 4]);
+  sign.position.set(0, 15.1, roadSide * (depth / 2 + 0.46));
+  sign.rotation.y = roadSide < 0 ? Math.PI : 0;
   for (const side of [-1, 1]) {
-    for (const axle of [-1, 1]) {
-      const wheel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12),
+    box(shop, 0.45, 0.42, depth - 4, materials.concrete, [
+      side * (width / 2 + 0.8),
+      0.3,
+      0,
+    ]);
+    const planter = new THREE.Mesh(
+      new THREE.BoxGeometry(4.5, 0.8, 2.2),
+      materials.palmTrunk,
+    );
+    planter.position.set(side * 14, 0.6, roadSide * (depth / 2 + 4.8));
+    planter.castShadow = true;
+    shop.add(planter);
+    const plant = new THREE.Mesh(
+      new THREE.SphereGeometry(1.3, 8, 6),
+      materials.tree,
+    );
+    plant.scale.set(1.35, 0.8, 0.9);
+    plant.position.set(side * 14, 1.55, roadSide * (depth / 2 + 4.8));
+    plant.castShadow = true;
+    shop.add(plant);
+  }
+  scene.add(shop);
+  obstacles.push({
+    x,
+    z,
+    halfWidth: width / 2 + 2,
+    halfDepth: depth / 2 + 2,
+  });
+}
+
+function addCommercialStreets(route) {
+  const avenueZs = [70, 235, 400, 565];
+  const blockXs = [-720, -480, -240, 0, 240, 480, 720];
+  let style = 0;
+  for (const avenueZ of avenueZs) {
+    const frontageZ = avenueZ + 34;
+    for (const x of blockXs) {
+      let nearestDistance = Infinity;
+      const location = new THREE.Vector3(x, 0, frontageZ);
+      for (let sample = 0; sample <= 160; sample += 1) {
+        nearestDistance = Math.min(
+          nearestDistance,
+          location.distanceTo(route.getPointAt(sample / 160)),
+        );
+      }
+      if (nearestDistance > 43) {
+        addStorefront(x, frontageZ, -1, style);
+        style += 1;
+      }
+    }
+  }
+}
+
+function addNeighborhood(route) {
+  const houseXs = [];
+  for (let x = -900; x <= 900; x += 120) {
+    houseXs.push(x);
+  }
+  let style = 0;
+  for (const z of [660, 760]) {
+    for (const x of houseXs) {
+      let nearestDistance = Infinity;
+      const location = new THREE.Vector3(x, 0, z);
+      for (let sample = 0; sample <= 120; sample += 1) {
+        nearestDistance = Math.min(
+          nearestDistance,
+          location.distanceTo(route.getPointAt(sample / 120)),
+        );
+      }
+      if (nearestDistance > 48) {
+        addHouse(x, z, style);
+        style += 1;
+      }
+    }
+  }
+}
+
+function addGasStation(x, z) {
+  const station = new THREE.Group();
+  station.position.set(x, 0, z);
+  const storeWidth = 40;
+  const storeDepth = 36;
+  const storeX = 46;
+  box(
+    station,
+    storeWidth,
+    16,
+    storeDepth,
+    materials.storefront[1],
+    [storeX, 8.2, 0],
+    { castShadow: true, receiveShadow: true },
+  );
+  box(station, storeWidth + 3, 0.7, storeDepth + 3, materials.damDetail, [
+    storeX,
+    16.4,
+    0,
+  ]);
+  box(station, 1, 8, 24, materials.glass, [
+    storeX - storeWidth / 2 - 0.54,
+    8,
+    0,
+  ]);
+  box(station, 0.5, 8.5, 6, materials.door, [
+    storeX - storeWidth / 2 - 0.8,
+    4.5,
+    11,
+  ]);
+  const sign = addShopSign(station, "SUNCOAST FUEL", "FUEL · ICE · SNACKS", "#e7a83b");
+  sign.position.set(storeX - storeWidth / 2 - 0.8, 12.5, 0);
+  sign.rotation.y = -Math.PI / 2;
+
+  box(station, 66, 1.5, 72, materials.concrete, [0, 0.75, 0], {
+    castShadow: true,
+    receiveShadow: true,
+  });
+  box(station, 70, 1.1, 76, materials.awning[0], [0, 9.5, 0], {
+    castShadow: true,
+    receiveShadow: true,
+  });
+  for (const pumpX of [-24, 0, 24]) {
+    for (const pumpZ of [-20, 20]) {
+      const pump = new THREE.Group();
+      pump.position.set(pumpX, 0, pumpZ);
+      box(pump, 4.2, 5.8, 3.2, materials.storefront[3], [0, 3.65, 0], {
+        castShadow: true,
+        receiveShadow: true,
+      });
+      box(pump, 3.2, 1.15, 0.15, materials.glass, [0, 5, 1.7]);
+      box(pump, 0.55, 1.1, 0.3, materials.bridgeSteel, [1.35, 1.05, 0]);
+      const hose = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.09, 8, 16, Math.PI),
         materials.rubber,
       );
-      wheel.position.set(side * 1.04, 0.43, axle * 1.48);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.castShadow = true;
-      car.add(wheel);
+      hose.position.set(-1.25, 2.6, 1.65);
+      hose.rotation.z = Math.PI;
+      pump.add(hose);
+      station.add(pump);
+      obstacles.push({
+        x: x + pumpX,
+        z: z + pumpZ,
+        halfWidth: 2.7,
+        halfDepth: 2.3,
+      });
+    }
+  }
+  for (const postX of [-30, 30]) {
+    for (const postZ of [-33, 33]) {
+      box(station, 1.5, 9, 1.5, materials.bridgeSteel, [
+        postX,
+        5,
+        postZ,
+      ], { castShadow: true });
+    }
+  }
+  const pylon = box(
+    station,
+    2.4,
+    22,
+    2.4,
+    materials.bridgeSteel,
+    [-39, 11, 37],
+    { castShadow: true },
+  );
+  const pylonSign = addShopSign(station, "SUNCOAST", "24 HOUR FUEL", "#e7a83b");
+  pylonSign.position.set(-39, 22, 37);
+  pylonSign.scale.set(11, 3.4, 1);
+  pylonSign.rotation.y = -Math.PI / 2;
+  scene.add(station);
+  obstacles.push({
+    x: x + storeX,
+    z,
+    halfWidth: storeWidth / 2 + 2,
+    halfDepth: storeDepth / 2 + 2,
+  });
+  obstacles.push({ x: x - 39, z: z + 37, halfWidth: 2.5, halfDepth: 2.5 });
+  addStreetlight(x - 34, z - 44, 0, -1);
+  addStreetlight(x - 34, z + 46, 0, -1);
+}
+
+function addSmallPark(x, z) {
+  const plaza = new THREE.Mesh(
+    new THREE.PlaneGeometry(104, 64),
+    materials.grass,
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.set(x, -0.035, z);
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+  const path = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 64),
+    materials.sidewalk,
+  );
+  path.rotation.x = -Math.PI / 2;
+  path.position.set(x, -0.02, z);
+  path.receiveShadow = true;
+  scene.add(path);
+
+  const basin = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.5, 5.2, 1.1, 24),
+    materials.concrete,
+  );
+  basin.position.set(x, 0.5, z);
+  basin.castShadow = true;
+  basin.receiveShadow = true;
+  scene.add(basin);
+  const water = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.9, 3.9, 0.16, 24),
+    materials.water,
+  );
+  water.position.set(x, 1.08, z);
+  scene.add(water);
+  const fountain = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.65, 0.9, 3.2, 12),
+    materials.bridgeSteel,
+  );
+  fountain.position.set(x, 2.6, z);
+  fountain.castShadow = true;
+  scene.add(fountain);
+  for (const side of [-1, 1]) {
+    for (const axis of [-1, 1]) {
+      const treeX = x + side * 42;
+      const treeZ = z + axis * 26;
+      addTree(treeX, treeZ);
     }
   }
   for (const side of [-1, 1]) {
-    box(car, 0.42, 0.2, 0.12, materials.lamp, [side * 0.66, 0.9, -2.29]);
-    box(car, 0.42, 0.2, 0.12, materials.damDetail, [side * 0.66, 0.9, 2.29]);
+    box(scene, 10, 0.5, 1.4, materials.bridgeSteel, [
+      x + side * 24,
+      0.9,
+      z + 29,
+    ]);
+    obstacles.push({
+      x: x + side * 24,
+      z: z + 29,
+      halfWidth: 5.5,
+      halfDepth: 1.2,
+    });
   }
+  obstacles.push({ x, z, halfWidth: 5.5, halfDepth: 5.5 });
+}
+
+function addCityLots(route) {
+  const lotXs = [-720, -480, -240, 0, 240, 480, 720];
+  const lotZs = [150, 315, 480];
+  let style = 0;
+  for (const x of lotXs) {
+    for (const z of lotZs) {
+      const location = new THREE.Vector3(x, 0, z);
+      let nearestDistance = Infinity;
+      for (let sample = 0; sample <= 120; sample += 1) {
+        nearestDistance = Math.min(
+          nearestDistance,
+          location.distanceTo(route.getPointAt(sample / 120)),
+        );
+      }
+      if (nearestDistance < 78) addSmallPark(x, z);
+      else addBuilding(x, z, style);
+      style += 1;
+    }
+  }
+}
+
+function addCityRoads() {
+  const verticalXs = [-840, -600, -360, -120, 120, 360, 600, 840];
+  const horizontalZs = [70, 235, 400, 565, 710, 810];
+  const verticalRoad = materials.asphalt.clone();
+  verticalRoad.map = materials.asphalt.map.clone();
+  verticalRoad.map.repeat.set(2, 60);
+  verticalRoad.map.needsUpdate = true;
+  const horizontalRoad = materials.asphalt.clone();
+  horizontalRoad.map = materials.asphalt.map.clone();
+  horizontalRoad.map.repeat.set(60, 2);
+  horizontalRoad.map.needsUpdate = true;
+
+  for (const x of verticalXs) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 855), verticalRoad);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(x, 0.045, 372.5);
+    road.receiveShadow = true;
+    scene.add(road);
+    for (const side of [-1, 1]) {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(3, 855), materials.sidewalk);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(x + side * 13, 0.018, 372.5);
+      scene.add(walk);
+    }
+    for (let z = -35; z <= 780; z += 42) {
+      box(scene, 0.28, 0.035, 16, materials.line, [x, 0.063, z]);
+    }
+  }
+
+  for (const z of horizontalZs) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(1900, 22), horizontalRoad);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.052, z);
+    road.receiveShadow = true;
+    scene.add(road);
+    for (const side of [-1, 1]) {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(1900, 3), materials.sidewalk);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(0, 0.022, z + side * 13);
+      scene.add(walk);
+    }
+    for (let x = -940; x <= 940; x += 42) {
+      box(scene, 16, 0.035, 0.28, materials.line, [x, 0.07, z]);
+    }
+  }
+
+  for (const x of [-840, -360, 120, 600]) {
+    for (const z of horizontalZs) {
+      addStreetlight(x - 15, z - 15, 0, -1);
+      addStreetlight(x + 15, z + 15, 0, 1);
+    }
+  }
+}
+
+function addBeachRoads() {
+  const beachRoad = materials.asphalt.clone();
+  beachRoad.map = materials.asphalt.map.clone();
+  beachRoad.map.repeat.set(2, 60);
+  beachRoad.map.needsUpdate = true;
+  for (const side of [-1, 1]) {
+    const x = side * 600;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 690), beachRoad);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(x, 0.015, -655);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    const connector = new THREE.Mesh(new THREE.PlaneGeometry(22, 255), beachRoad);
+    connector.rotation.x = -Math.PI / 2;
+    connector.position.set(x, 0.045, -182.5);
+    connector.receiveShadow = true;
+    scene.add(connector);
+
+    for (const sidewalkSide of [-1, 1]) {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(3, 945), materials.sidewalk);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(x + sidewalkSide * 13, 0.018, -527.5);
+      scene.add(walk);
+    }
+    for (let z = -990; z <= -55; z += 38) {
+      box(scene, 0.28, 0.035, 14, materials.line, [x, 0.033, z]);
+    }
+    for (const z of [-900, -650, -400, -150]) {
+      addStreetlight(x + side * 10, z, 0, side);
+    }
+  }
+}
+
+function addPedestrian(route, progress, side, phase, shirtIndex) {
+  const person = new THREE.Group();
+  const shirt = materials.pedestrianShirts[shirtIndex % materials.pedestrianShirts.length];
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.3, 0.78, 8),
+    shirt,
+  );
+  torso.position.y = 1.24;
+  torso.castShadow = true;
+  person.add(torso);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.23, 12, 9),
+    materials.pedestrianSkin,
+  );
+  head.position.y = 1.86;
+  head.castShadow = true;
+  person.add(head);
+
+  const limbs = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.31, 1.5, 0);
+    const armMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.12, 0.58, 7),
+      shirt,
+    );
+    armMesh.position.y = -0.27;
+    armMesh.castShadow = true;
+    arm.add(armMesh);
+    person.add(arm);
+    limbs.push({ pivot: arm, phase: side * Math.PI });
+
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.14, 0.88, 0);
+    const legMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.14, 0.68, 7),
+      materials.pedestrianPants,
+    );
+    legMesh.position.y = -0.28;
+    legMesh.castShadow = true;
+    leg.add(legMesh);
+    person.add(leg);
+    limbs.push({ pivot: leg, phase: side === 1 ? 0 : Math.PI });
+  }
+
+  const pedestrian = {
+    person,
+    route,
+    progress,
+    side,
+    pathLength: route.getLength(),
+    phase,
+    speed: 0.85 + Math.random() * 0.45,
+    limbs,
+  };
+  pedestrians.push(pedestrian);
+  scene.add(person);
+}
+
+function createPedestrians(route) {
+  for (let index = 0; index < 30; index += 1) {
+    addPedestrian(
+      route,
+      (index + 0.35) / 30,
+      index % 2 === 0 ? -1 : 1,
+      index * 0.8,
+      index,
+    );
+  }
+}
+
+function updatePedestrians(delta) {
+  for (const pedestrian of pedestrians) {
+    pedestrian.progress =
+      (pedestrian.progress + (pedestrian.speed * delta) / pedestrian.pathLength) % 1;
+    const point = pedestrian.route.getPointAt(pedestrian.progress);
+    const tangent = pedestrian.route.getTangentAt(pedestrian.progress);
+    const sideX = tangent.z;
+    const sideZ = -tangent.x;
+    pedestrian.person.position.set(
+      point.x + sideX * pedestrian.side * 15,
+      point.y + 0.02,
+      point.z + sideZ * pedestrian.side * 15,
+    );
+    pedestrian.person.rotation.y = Math.atan2(tangent.x, tangent.z);
+    pedestrian.phase += delta * 3.2;
+    for (const limb of pedestrian.limbs) {
+      limb.pivot.rotation.x =
+        Math.sin(pedestrian.phase + limb.phase) * 0.35;
+    }
+  }
+}
+
+function createBeachWaves() {
+  const segments = 80;
+  const coasts = [
+    { type: "inlet", rows: 12 },
+    { type: "outer-x", rows: 6 },
+    { type: "outer-z", rows: 6 },
+  ];
+  for (const coast of coasts) {
+    for (const side of [-1, 1]) {
+      for (let row = 0; row < coast.rows; row += 1) {
+        const positions = new Float32Array((segments + 1) * 2 * 3);
+        const indices = [];
+        for (let index = 0; index < segments; index += 1) {
+          const current = index * 2;
+          indices.push(
+            current,
+            current + 1,
+            current + 2,
+            current + 1,
+            current + 3,
+            current + 2,
+          );
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3),
+        );
+        geometry.setIndex(indices);
+        const mesh = new THREE.Mesh(geometry, materials.wave);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 1;
+        scene.add(mesh);
+        beachWaves.push({
+          geometry,
+          positions,
+          side,
+          row,
+          segments,
+          coast: coast.type,
+        });
+      }
+    }
+  }
+}
+
+function updateBeachWaves(delta) {
+  waveClock += delta;
+  for (const wave of beachWaves) {
+    for (let index = 0; index <= wave.segments; index += 1) {
+      const progress = index / wave.segments;
+      const along = wave.coast === "inlet"
+        ? -1000 + progress * 700
+        : wave.coast === "outer-x"
+          ? -1532 + progress * 2410
+          : -1250 + progress * 2500;
+      const phase = along * 0.035 + waveClock * 1.65 + wave.row * 1.15;
+      const centerX = wave.coast === "inlet"
+        ? wave.side * (716 + wave.row * 18 + Math.sin(phase) * 1.4)
+        : wave.coast === "outer-x"
+          ? wave.side * (1252 + wave.row * 12 + Math.sin(phase) * 1.4)
+          : along;
+      const centerZ = wave.coast === "inlet"
+        ? along
+        : wave.coast === "outer-x"
+          ? along
+          : wave.side > 0
+            ? 906 + wave.row * 12 + Math.sin(phase) * 1.4
+            : -1546 - wave.row * 12 - Math.sin(phase) * 1.4;
+      const width = 3.2 + Math.sin(phase * 0.72) * 1.1;
+      const crest = Math.sin(phase * 1.2 + progress * 8) * 0.3;
+      const offset = index * 6;
+      wave.positions[offset] =
+        wave.coast === "outer-z" ? centerX : centerX - width / 2;
+      wave.positions[offset + 1] = -0.018 + crest;
+      wave.positions[offset + 2] =
+        wave.coast === "outer-z" ? centerZ - width / 2 : centerZ;
+      wave.positions[offset + 3] =
+        wave.coast === "outer-z" ? centerX : centerX + width / 2;
+      wave.positions[offset + 4] = -0.018 + crest * 0.85;
+      wave.positions[offset + 5] =
+        wave.coast === "outer-z" ? centerZ + width / 2 : centerZ;
+    }
+    wave.geometry.attributes.position.needsUpdate = true;
+    wave.geometry.computeVertexNormals();
+  }
+}
+
+function createTrafficCar(route, progress, laneOffset, colorIndex) {
+  const car = new THREE.Group();
+  const paint = materials.parkedCar[colorIndex % materials.parkedCar.length];
+  const wheels = [];
+  const headlightGlares = [];
+  box(car, 2.05, 0.66, 4.7, paint, [0, 0.8, 0], {
+    castShadow: true,
+    receiveShadow: true,
+  });
+  box(car, 1.65, 0.72, 2.2, materials.carGlass, [0, 1.42, -0.05], {
+    castShadow: true,
+  });
+  for (const side of [-1, 1]) {
+    for (const axle of [-1, 1]) {
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.set(side * 1.02, 0.4, axle * 1.48);
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.39, 0.39, 0.28, 12),
+        materials.rubber,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.castShadow = true;
+      wheelGroup.add(wheel);
+      car.add(wheelGroup);
+      wheels.push(wheelGroup);
+    }
+    box(car, 0.4, 0.18, 0.12, materials.lamp, [side * 0.65, 0.9, -2.38]);
+    box(car, 0.42, 0.18, 0.12, materials.damDetail, [side * 0.65, 0.9, 2.38]);
+    headlightGlares.push(
+      addLightGlare(car, "#dcecff", [side * 0.65, 0.91, -2.45], 2.8),
+    );
+    const tailGlare = addLightGlare(
+      car,
+      "#ff2535",
+      [side * 0.65, 0.91, 2.45],
+      2.2,
+    );
+    tailGlare.material.opacity = 0.38;
+  }
+  const point = route.getPointAt(progress);
+  const tangent = route.getTangentAt(progress);
+  const yaw = Math.atan2(-tangent.x, -tangent.z);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  car.position.set(
+    point.x + rightX * laneOffset,
+    point.y,
+    point.z + rightZ * laneOffset,
+  );
+  car.rotation.y = yaw;
   scene.add(car);
-  obstacles.push({ x, z, halfWidth: 2.8, halfDepth: 2.8 });
+  return {
+    car,
+    progress,
+    speed: 11 + Math.random() * 8,
+    laneOffset,
+    baseLaneOffset: laneOffset,
+    targetLaneOffset: laneOffset,
+    honkCooldown: 0,
+    wheels,
+    headlightGlares,
+  };
+}
+
+function createTraffic(route) {
+  const trafficCount = 18;
+  for (let index = 0; index < trafficCount; index += 1) {
+    const laneOffset = index % 2 === 0 ? -4.4 : 4.4;
+    trafficCars.push(
+      createTrafficCar(
+        route,
+        (index / trafficCount + 0.008) % 1,
+        laneOffset,
+        index,
+      ),
+    );
+  }
+}
+
+function updateTraffic(route, delta) {
+  for (const traffic of trafficCars) {
+    traffic.progress =
+      (traffic.progress + (traffic.speed * delta) / route.getLength()) % 1;
+    traffic.honkCooldown = Math.max(0, traffic.honkCooldown - delta);
+    const point = route.getPointAt(traffic.progress);
+    const tangent = route.getTangentAt(traffic.progress);
+    const yaw = Math.atan2(-tangent.x, -tangent.z);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+    const relativeX = car.position.x - point.x;
+    const relativeZ = car.position.z - point.z;
+    const lateralDistance = relativeX * rightX + relativeZ * rightZ;
+    const forwardDistance =
+      relativeX * -Math.sin(yaw) + relativeZ * -Math.cos(yaw);
+    const distance = Math.hypot(relativeX, relativeZ);
+    const inPath =
+      distance < 23 &&
+      Math.abs(forwardDistance) < 19 &&
+      Math.abs(lateralDistance - traffic.laneOffset) < 8;
+
+    traffic.targetLaneOffset = inPath
+      ? THREE.MathUtils.clamp(
+          traffic.laneOffset + (lateralDistance >= traffic.laneOffset ? -6 : 6),
+          -9.5,
+          9.5,
+        )
+      : traffic.baseLaneOffset;
+    traffic.laneOffset = THREE.MathUtils.damp(
+      traffic.laneOffset,
+      traffic.targetLaneOffset,
+      2.8,
+      delta,
+    );
+    traffic.car.position.set(
+      point.x + rightX * traffic.laneOffset,
+      point.y,
+      point.z + rightZ * traffic.laneOffset,
+    );
+    traffic.car.rotation.y = yaw;
+    for (const wheel of traffic.wheels) {
+      wheel.rotation.x -= (traffic.speed * delta) / 0.39;
+    }
+
+    if (inPath && distance < 12 && traffic.honkCooldown === 0) {
+      traffic.honkCooldown = 6;
+      audioSystem?.honk();
+    }
+  }
 }
 
 function addBeam(start, end, radius, material, parent = scene) {
@@ -486,16 +1493,19 @@ function addBeam(start, end, radius, material, parent = scene) {
     material,
   );
   beam.position.copy(start).add(end).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  beam.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    direction.normalize(),
+  );
   beam.castShadow = true;
   beam.receiveShadow = true;
   parent.add(beam);
   return beam;
 }
 
-function addStreetlight(x, z, yaw, roadSide) {
+function addStreetlight(x, z, yaw, roadSide, baseY = 0) {
   const pole = new THREE.Group();
-  pole.position.set(x, 0, z);
+  pole.position.set(x, baseY, z);
   pole.rotation.y = yaw;
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.72, 0.9, 0.65, 12),
@@ -522,12 +1532,26 @@ function addStreetlight(x, z, yaw, roadSide) {
     pole,
   );
 
-  const housing = box(pole, 1.9, 0.34, 0.86, materials.bridgeSteel, [armDirection * 2.45, 9.23, 0], {
-    castShadow: true,
-  });
-  const bulb = box(pole, 1.28, 0.08, 0.52, materials.streetBulb, [armDirection * 2.45, 9.02, 0]);
+  const housing = box(
+    pole,
+    1.9,
+    0.34,
+    0.86,
+    materials.bridgeSteel,
+    [armDirection * 2.45, 9.23, 0],
+    {
+      castShadow: true,
+    },
+  );
+  const bulb = box(pole, 1.28, 0.08, 0.52, materials.streetBulb, [
+    armDirection * 2.45,
+    9.02,
+    0,
+  ]);
   const lampLight = new THREE.PointLight("#ffd6a0", 0, 42, 2);
   lampLight.position.set(armDirection * 2.45, 8.85, 0);
+  lampLight.distance = 56;
+  lampLight.intensity = 0;
   pole.add(lampLight);
   const glow = new THREE.Mesh(
     new THREE.SphereGeometry(0.78, 12, 8),
@@ -541,103 +1565,129 @@ function addStreetlight(x, z, yaw, roadSide) {
   );
   glow.position.copy(lampLight.position);
   pole.add(glow);
+  const glare = addLightGlare(
+    pole,
+    "#ffd6a0",
+    [armDirection * 2.45, 8.85, 0],
+    5.2,
+  );
 
   scene.add(pole);
-  streetlightFixtures.push({ bulb, housing, light: lampLight, glow });
-  obstacles.push({ x, z, halfWidth: 1.3, halfDepth: 1.3 });
+  streetlightFixtures.push({ bulb, housing, light: lampLight, glow, glare });
+  obstacles.push({
+    x,
+    z,
+    halfWidth: 1.3,
+    halfDepth: 1.3,
+    minY: baseY - 1,
+    maxY: baseY + 10,
+  });
 }
 
 function addDamBridge(damZ) {
   const deckTop = 52;
-  const deckLength = 520;
-  const deckDepth = 42;
+  const deckLength = 460;
   box(scene, 1120, 60, 34, materials.concrete, [0, 15, damZ], {
     castShadow: true,
     receiveShadow: true,
   });
-  box(scene, deckLength, 2.4, deckDepth, materials.bridgeSteel, [0, deckTop - 1.2, damZ], {
+  box(scene, deckLength, 2.4, 44, materials.bridgeSteel, [0, deckTop - 1.2, damZ], {
     castShadow: true,
     receiveShadow: true,
   });
 
-  for (const side of [-1, 1]) {
-    const railZ = damZ + side * 19.8;
-    box(scene, deckLength, 2.2, 1.2, materials.concrete, [0, deckTop + 1.1, railZ], {
+  for (const x of [-200, -70, 70, 200]) {
+    box(scene, 12, 49, 12, materials.concrete, [x, 25.5, damZ], {
       castShadow: true,
       receiveShadow: true,
     });
-    box(scene, deckLength, 0.3, 1.55, materials.bridgeSteel, [0, deckTop + 2.35, railZ], {
+    box(scene, 25, 3, 42, materials.concrete, [x, deckTop - 2, damZ], {
+      castShadow: true,
+      receiveShadow: true,
+    });
+  }
+
+  for (const side of [-1, 1]) {
+    box(scene, deckLength, 1.5, 1.2, materials.concrete, [0, deckTop + 0.75, damZ + side * 20.8], {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    box(scene, deckLength, 0.25, 1.5, materials.bridgeSteel, [0, deckTop + 1.62, damZ + side * 20.8], {
       castShadow: true,
     });
-    for (let x = -250; x <= 250; x += 12.5) {
-      box(scene, 0.34, 1.15, 0.42, materials.bridgeSteel, [x, deckTop + 2.9, railZ]);
+    for (let x = -248; x <= 248; x += 12) {
+      box(scene, 0.34, 1.1, 0.35, materials.bridgeSteel, [x, deckTop + 2.2, damZ + side * 20.8]);
     }
-
-    for (let x = -240; x <= 240; x += 60) {
-      box(scene, 9, 72, 9, materials.concrete, [x, 13, damZ + side * 23], {
-        castShadow: true,
-        receiveShadow: true,
-      });
-      box(scene, 17, 3, 15, materials.concrete, [x, -24, damZ + side * 23], {
-        castShadow: true,
-      });
-    }
-
-    const cablePoints = [
-      [-260, 55],
-      [-105, 91],
-      [105, 91],
-      [260, 55],
-    ].map(([x, y]) => new THREE.Vector3(x, y, damZ + side * 23));
-    for (let segment = 0; segment < cablePoints.length - 1; segment += 1) {
-      addBeam(cablePoints[segment], cablePoints[segment + 1], 0.3, materials.bridgeCable);
-    }
-    for (const towerX of [-105, 105]) {
-      box(scene, 4.4, 38, 4.4, materials.bridgeSteel, [towerX, 71, damZ + side * 23], {
-        castShadow: true,
-        receiveShadow: true,
-      });
-      box(scene, 7, 1.2, 8, materials.bridgeSteel, [towerX, 90.5, damZ + side * 23], {
-        castShadow: true,
-      });
-    }
-
-    for (let x = -245; x <= 245; x += 20) {
-      const absX = Math.abs(x);
-      let cableY;
-      if (absX <= 105) {
-        cableY = 79 + (absX / 105) * 12;
-      } else {
-        cableY = 91 - ((absX - 105) / 155) * 36;
-      }
-      addBeam(
-        new THREE.Vector3(x, deckTop + 3.5, damZ + side * 23),
-        new THREE.Vector3(x, cableY, damZ + side * 23),
-        0.11,
-        materials.bridgeCable,
-      );
+    for (let x = -220; x <= 220; x += 55) {
+      addStreetlight(x, damZ + side * 24, Math.PI / 2, side, deckTop);
     }
   }
-
-  box(scene, 5, 1.2, 48, materials.bridgeSteel, [-105, 90.5, damZ], { castShadow: true });
-  box(scene, 5, 1.2, 48, materials.bridgeSteel, [105, 90.5, damZ], { castShadow: true });
-  for (const side of [-1, 1]) {
-    const marker = new THREE.PointLight("#ffd9a3", 5, 34, 2);
-    marker.position.set(side * 105, 92, damZ);
-    scene.add(marker);
-    bridgeAccentLights.push(marker);
-  }
-
   obstacles.push(
-    { x: 0, z: damZ - 19.8, halfWidth: deckLength / 2, halfDepth: 0.8, maxY: 56 },
-    { x: 0, z: damZ + 19.8, halfWidth: deckLength / 2, halfDepth: 0.8, maxY: 56 },
-    { x: 0, z: damZ, halfWidth: 560, halfDepth: 17, maxY: 45 },
+    { x: 0, z: damZ - 20.8, halfWidth: deckLength / 2, halfDepth: 0.85, minY: deckTop - 1, maxY: deckTop + 4 },
+    { x: 0, z: damZ + 20.8, halfWidth: deckLength / 2, halfDepth: 0.85, minY: deckTop - 1, maxY: deckTop + 4 },
   );
+}
+
+function addApproachBarriers(route, damZ) {
+  const samples = 2000;
+  for (const side of [-1, 1]) {
+    let previous = null;
+    for (let index = 0; index <= samples; index += 1) {
+      const point = route.getPointAt(index / samples);
+      const tangent = route.getTangentAt(index / samples);
+      const distanceFromDam = Math.abs(point.z - damZ);
+      const onApproach =
+        point.y > 4 && distanceFromDam > 55 && distanceFromDam < 340;
+      if (!onApproach) {
+        previous = null;
+        continue;
+      }
+
+      const sideX = tangent.z;
+      const sideZ = -tangent.x;
+      const barrierPoint = new THREE.Vector3(
+        point.x + sideX * side * 19,
+        point.y,
+        point.z + sideZ * side * 19,
+      );
+      if (previous) {
+        const segmentLength = Math.hypot(
+          barrierPoint.x - previous.x,
+          barrierPoint.z - previous.z,
+        );
+        if (segmentLength > 0.1) {
+          const center = previous.clone().add(barrierPoint).multiplyScalar(0.5);
+          const rail = box(
+            scene,
+            0.48,
+            0.9,
+            segmentLength + 0.15,
+            materials.concrete,
+            [center.x, center.y + 0.5, center.z],
+            { castShadow: true, receiveShadow: true },
+          );
+          rail.rotation.y = Math.atan2(tangent.x, tangent.z);
+          if (index % 10 === 0) {
+            obstacles.push({
+              x: center.x,
+              z: center.z,
+              halfWidth: 1,
+              halfDepth: 2.5,
+              minY: center.y,
+              maxY: center.y + 2,
+            });
+          }
+        }
+      }
+      previous = barrierPoint;
+    }
+  }
 }
 
 function buildWorld() {
   const route = createRoute();
   const routeLength = route.getLength();
+  addGroundRect(-4000, 4000, -4000, 2000, materials.water, -0.18);
   addGroundRect(-1250, 1250, -290, 900, materials.grass);
   addGroundRect(-1250, 1250, -1540, -1010, materials.grass);
   addGroundRect(-1250, 1250, -2100, -1540, materials.water);
@@ -648,8 +1698,34 @@ function buildWorld() {
   addGroundRect(170, 702, -1010, -290, materials.sand);
   addGroundRect(702, 710, -1010, -290, materials.foam);
   addGroundRect(710, 1250, -1010, -290, materials.water);
-  createRibbon(route, 34, materials.sidewalk, 0.012);
-  createRibbon(route, roadWidth, materials.asphalt, 0.036);
+  for (const [left, right] of [
+    [-1250, -1120],
+    [1120, 1250],
+  ]) {
+    addGroundRect(left, right, -1540, -1010, materials.sand, -0.04);
+    addGroundRect(left, right, -290, 770, materials.sand, -0.04);
+    if (left < 0) {
+      addGroundRect(left, left + 8, -1540, -1010, materials.foam, -0.02);
+      addGroundRect(left, left + 8, -290, 770, materials.foam, -0.02);
+    } else {
+      addGroundRect(right - 8, right, -1540, -1010, materials.foam, -0.02);
+      addGroundRect(right - 8, right, -290, 770, materials.foam, -0.02);
+    }
+  }
+  addGroundRect(-1250, 1250, 770, 900, materials.sand, -0.04);
+  addGroundRect(-1250, 1250, -1540, -1470, materials.sand, -0.04);
+  addGroundRect(-1250, 1250, 892, 900, materials.foam, -0.02);
+  addGroundRect(-1250, 1250, -1540, -1532, materials.foam, -0.02);
+  addCityRoads();
+  addCityLots(route);
+  addCommercialStreets(route);
+  addNeighborhood(route);
+  addGasStation(900, 315);
+  addBeachRoads();
+  createPedestrians(route);
+  createBeachWaves();
+  createRibbon(route, 34, materials.sidewalk, 0.012, 1500);
+  createRibbon(route, roadWidth, materials.asphalt, 0.036, 1500);
 
   const dashCount = Math.floor(routeLength / 34);
   const dashes = new THREE.InstancedMesh(
@@ -675,39 +1751,21 @@ function buildWorld() {
     addPalm(-610 - (index % 2) * 36, -350 - index * 42);
   }
 
-  for (const x of [-220, -110, 110, 220]) {
-    for (const z of [-220, -40, 120, 280]) {
-      if ((Math.abs(x) === 110 && z === 280) || x === -220) continue;
-      addHouse(x, z, Math.floor(Math.random() * materials.house.length));
-    }
-  }
-  addBuilding(315, -105, 0);
-  addBuilding(315, 185, 2);
-  for (let index = 0; index < 10; index += 1) {
-    const side = index % 2 === 0 ? -1 : 1;
-    const z = -220 + Math.floor(index / 2) * 92;
-    addParkedCar(side * 35, z, 0, index);
-  }
-  for (const [x, z] of [
-    [-450, 30],
-    [-500, 145],
-    [-460, 270],
-    [520, 310],
-    [535, 205],
-    [510, -70],
-  ]) {
-    addTree(x, z);
-  }
-
   for (const side of [-1, 1]) {
     for (let peak = 0; peak < 7; peak += 1) {
       const height = 190 + Math.random() * 150;
       const radius = 160 + Math.random() * 35;
       const mountain = new THREE.Mesh(
         new THREE.ConeGeometry(radius, height, 7, 2),
-        materials.mountain[(peak + (side < 0 ? 1 : 0)) % materials.mountain.length],
+        materials.mountain[
+          (peak + (side < 0 ? 1 : 0)) % materials.mountain.length
+        ],
       );
-      mountain.position.set(side * (900 + (peak % 2) * 130), height / 2, -850 - peak * 145);
+      mountain.position.set(
+        side * (900 + (peak % 2) * 130),
+        height / 2,
+        -850 - peak * 145,
+      );
       mountain.rotation.y = peak * 0.43;
       mountain.castShadow = true;
       mountain.receiveShadow = true;
@@ -720,8 +1778,16 @@ function buildWorld() {
         materials.mountain[rock % materials.mountain.length],
       );
       boulder.scale.set(radius, radius * 0.72, radius);
-      boulder.position.set(side * (610 + Math.random() * 25), radius * 0.72, -850 - rock * 48);
-      boulder.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+      boulder.position.set(
+        side * (610 + Math.random() * 25),
+        radius * 0.72,
+        -850 - rock * 48,
+      );
+      boulder.rotation.set(
+        Math.random() * 0.4,
+        Math.random() * Math.PI,
+        Math.random() * 0.4,
+      );
       boulder.castShadow = true;
       boulder.receiveShadow = true;
       scene.add(boulder);
@@ -734,19 +1800,105 @@ function buildWorld() {
     }
   }
 
-  const damZ = -1450;
+  for (let peak = 0; peak < 15; peak += 1) {
+    const height = 260 + Math.random() * 200;
+    const mountain = new THREE.Mesh(
+      new THREE.ConeGeometry(250 + Math.random() * 100, height, 8, 2),
+      materials.mountain[peak % materials.mountain.length],
+    );
+    mountain.position.set(-2100 + peak * 300, height / 2 - 20, -2450);
+    mountain.rotation.y = peak * 0.37;
+    mountain.castShadow = true;
+    mountain.receiveShadow = true;
+    scene.add(mountain);
+  }
+
+  for (const side of [-1, 1]) {
+    for (let peak = 0; peak < 10; peak += 1) {
+      const height = 190 + Math.random() * 110;
+      const mountain = new THREE.Mesh(
+        new THREE.ConeGeometry(230 + Math.random() * 50, height, 8, 2),
+        materials.mountain[(peak + (side < 0 ? 1 : 0)) % materials.mountain.length],
+      );
+      mountain.position.set(
+        -1900 + peak * 420,
+        height / 2 - 20,
+        side > 0 ? 1750 : -2350,
+      );
+      mountain.rotation.y = peak * 0.41;
+      mountain.castShadow = true;
+      mountain.receiveShadow = true;
+      scene.add(mountain);
+    }
+    for (let peak = 0; peak < 8; peak += 1) {
+      const height = 180 + Math.random() * 120;
+      const mountain = new THREE.Mesh(
+        new THREE.ConeGeometry(220 + Math.random() * 40, height, 8, 2),
+        materials.mountain[peak % materials.mountain.length],
+      );
+      mountain.position.set(
+        side * 1850,
+        height / 2 - 20,
+        -1550 + peak * 300,
+      );
+      mountain.rotation.y = peak * 0.53;
+      mountain.castShadow = true;
+      mountain.receiveShadow = true;
+      scene.add(mountain);
+    }
+  }
+
+  const damZ = damWallZ;
   addDamBridge(damZ);
+  addApproachBarriers(route, damZ);
 
   for (let index = 0; index < 32; index += 1) {
     const t = 0.025 + index * 0.03;
     const point = route.getPointAt(t);
     const tangent = route.getTangentAt(t);
     const side = index % 2 === 0 ? 1 : -1;
-    const offset = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize().multiplyScalar(22 * side);
+    const offset = new THREE.Vector3(tangent.z, 0, -tangent.x)
+      .normalize()
+      .multiplyScalar(22 * side);
     const polePosition = point.clone().add(offset);
     const yaw = Math.atan2(tangent.x, tangent.z);
-    addStreetlight(polePosition.x, polePosition.z, yaw, side);
+    addStreetlight(polePosition.x, polePosition.z, yaw, side, point.y);
   }
+
+  for (let index = 0; index <= 90; index += 1) {
+    const t = index / 90;
+    const point = route.getPointAt(t);
+    if (point.y < 7 || Math.abs(point.z - damWallZ) < 125) continue;
+    const tangent = route.getTangentAt(t);
+    const sideX = tangent.z;
+    const sideZ = -tangent.x;
+    for (const side of [-1, 1]) {
+      const supportX = point.x + sideX * side * 19;
+      const supportZ = point.z + sideZ * side * 19;
+      box(
+        scene,
+        2.8,
+        point.y - 0.8,
+        2.8,
+        materials.concrete,
+        [supportX, (point.y - 0.8) / 2, supportZ],
+        { castShadow: true, receiveShadow: true },
+      );
+      box(scene, 5.2, 0.8, 5.2, materials.concrete, [supportX, 0.4, supportZ], {
+        castShadow: true,
+        receiveShadow: true,
+      });
+      obstacles.push({
+        x: supportX,
+        z: supportZ,
+        halfWidth: 1.8,
+        halfDepth: 1.8,
+        maxY: point.y + 2,
+      });
+    }
+  }
+
+  createTraffic(route);
 
   const boostPads = [];
   for (const t of [0.12, 0.29, 0.47, 0.68, 0.86]) {
@@ -762,8 +1914,18 @@ function buildWorld() {
   }
 
   obstacles.push(
-    { x: -worldHalfWidth, z: -650, halfWidth: 3, halfDepth: 1400 },
-    { x: worldHalfWidth, z: -650, halfWidth: 3, halfDepth: 1400 },
+    {
+      x: -worldHalfWidth,
+      z: (northBoundary + southBoundary) / 2,
+      halfWidth: 3,
+      halfDepth: (northBoundary - southBoundary) / 2,
+    },
+    {
+      x: worldHalfWidth,
+      z: (northBoundary + southBoundary) / 2,
+      halfWidth: 3,
+      halfDepth: (northBoundary - southBoundary) / 2,
+    },
     { x: 0, z: northBoundary, halfWidth: worldHalfWidth, halfDepth: 3 },
     { x: 0, z: southBoundary, halfWidth: worldHalfWidth, halfDepth: 3 },
   );
@@ -773,14 +1935,24 @@ function buildWorld() {
 function addPalm(x, z) {
   const palm = new THREE.Group();
   palm.position.set(x, 0, z);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 12, 7), materials.palmTrunk);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.65, 1.05, 12, 7),
+    materials.palmTrunk,
+  );
   trunk.position.y = 6;
   trunk.rotation.z = -0.09;
   trunk.castShadow = true;
   palm.add(trunk);
   for (let leaf = 0; leaf < 7; leaf += 1) {
-    const frond = new THREE.Mesh(new THREE.ConeGeometry(1.05, 9, 5), materials.palmLeaf);
-    frond.position.set(Math.sin((leaf / 7) * Math.PI * 2) * 3, 11.6, Math.cos((leaf / 7) * Math.PI * 2) * 3);
+    const frond = new THREE.Mesh(
+      new THREE.ConeGeometry(1.05, 9, 5),
+      materials.palmLeaf,
+    );
+    frond.position.set(
+      Math.sin((leaf / 7) * Math.PI * 2) * 3,
+      11.6,
+      Math.cos((leaf / 7) * Math.PI * 2) * 3,
+    );
     frond.rotation.z = Math.cos((leaf / 7) * Math.PI * 2) * 0.95;
     frond.rotation.x = Math.sin((leaf / 7) * Math.PI * 2) * 0.95;
     frond.castShadow = true;
@@ -793,11 +1965,17 @@ function addPalm(x, z) {
 function addTree(x, z) {
   const tree = new THREE.Group();
   tree.position.set(x, 0, z);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1, 7, 7), materials.trunk);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.7, 1, 7, 7),
+    materials.trunk,
+  );
   trunk.position.y = 3.5;
   trunk.castShadow = true;
   tree.add(trunk);
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(5, 8, 7), materials.tree);
+  const crown = new THREE.Mesh(
+    new THREE.SphereGeometry(5, 8, 7),
+    materials.tree,
+  );
   crown.position.y = 9;
   crown.scale.set(1, 1.3, 1);
   crown.castShadow = true;
@@ -835,7 +2013,6 @@ function createCar() {
     metalness: 0.84,
     roughness: 0.2,
   });
-  const hoverBlue = new THREE.MeshBasicMaterial({ color: "#28aaff", toneMapped: false });
   const headlamp = new THREE.MeshPhysicalMaterial({
     color: "#fff2d6",
     emissive: "#fff0cf",
@@ -884,7 +2061,7 @@ function createCar() {
   box(shell, 1.82, 0.16, 1.08, paint, [0, 0.96, -1.52], { castShadow: true });
   box(shell, 1.74, 0.12, 0.72, paint, [0, 0.96, 1.91], { castShadow: true });
   box(shell, 1.68, 0.09, 0.25, trim, [0, 0.55, 0], { castShadow: true });
-  box(shell, 1.5, 0.035, 2.85, hoverBlue, [0, 0.505, 0]);
+  box(shell, 1.42, 0.09, 2.7, metal, [0, 0.47, 0]);
 
   const windshield = box(shell, 1.55, 0.08, 0.61, glass, [0, 1.22, -0.89]);
   windshield.rotation.x = -0.52;
@@ -893,7 +2070,11 @@ function createCar() {
   box(shell, 1.34, 0.08, 0.92, trim, [0, 1.405, -0.12], { castShadow: true });
 
   for (const side of [-1, 1]) {
-    const sideWindow = box(shell, 0.045, 0.36, 1.0, glass, [side * 0.88, 1.22, -0.02]);
+    const sideWindow = box(shell, 0.045, 0.36, 1.0, glass, [
+      side * 0.88,
+      1.22,
+      -0.02,
+    ]);
     sideWindow.rotation.x = -0.05;
     box(shell, 0.045, 0.34, 0.09, trim, [side * 0.91, 1.2, -0.6]);
     box(shell, 0.045, 0.34, 0.09, trim, [side * 0.91, 1.2, 0.53]);
@@ -902,7 +2083,10 @@ function createCar() {
     const mirror = new THREE.Group();
     mirror.position.set(side * 0.98, 1.13, -0.8);
     box(mirror, 0.1, 0.1, 0.25, trim, [side * 0.04, 0, 0]);
-    const mirrorShell = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), paint);
+    const mirrorShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 10, 8),
+      paint,
+    );
     mirrorShell.scale.set(0.68, 0.62, 1);
     mirrorShell.position.set(side * 0.12, 0.03, -0.02);
     mirrorShell.castShadow = true;
@@ -911,7 +2095,6 @@ function createCar() {
 
     box(shell, 0.035, 0.04, 0.6, trim, [side * 0.925, 0.88, 0.04]);
     box(shell, 0.06, 0.045, 0.22, metal, [side * 0.94, 1.04, 0.11]);
-
   }
 
   box(shell, 1.82, 0.22, 0.09, trim, [0, 0.67, -2.49]);
@@ -919,12 +2102,18 @@ function createCar() {
   box(shell, 0.62, 0.12, 0.08, trim, [0, 0.68, -2.52]);
   for (const side of [-1, 1]) {
     for (const offset of [-0.16, 0.16]) {
-      const light = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), headlamp);
+      const light = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24),
+        headlamp,
+      );
       light.rotation.x = Math.PI / 2;
       light.position.set(side * 0.65 + offset, 0.67, -2.54);
       light.castShadow = true;
       shell.add(light);
-      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.008, 8, 24), metal);
+      const bezel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.08, 0.008, 8, 24),
+        metal,
+      );
       bezel.position.set(side * 0.65 + offset, 0.67, -2.54);
       shell.add(bezel);
     }
@@ -933,7 +2122,11 @@ function createCar() {
   box(shell, 1.18, 0.11, 0.09, paint, [0, 0.47, -2.5]);
 
   for (const side of [-1, 1]) {
-    const scoop = box(shell, 0.34, 0.045, 0.56, trim, [side * 0.48, 1.005, -1.58]);
+    const scoop = box(shell, 0.34, 0.045, 0.56, trim, [
+      side * 0.48,
+      1.005,
+      -1.58,
+    ]);
     scoop.rotation.x = -0.04;
     box(shell, 0.24, 0.025, 0.42, metal, [side * 0.48, 1.029, -1.58]);
     box(shell, 0.08, 0.025, 1.1, paint, [side * 0.68, 0.987, -1.48]);
@@ -945,19 +2138,109 @@ function createCar() {
     box(shell, 0.13, 0.08, 0.11, metal, [side * 0.51, 1.08, 2.53]);
     box(shell, 0.45, 0.12, 0.1, trim, [side * 0.7, 0.61, 2.48]);
   }
+  const wheels = [];
+  const exhaustEffects = [];
+  const exhaustFlameGeometry = new THREE.ConeGeometry(0.2, 0.9, 10);
+  for (const axle of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      const wheel = new THREE.Group();
+      wheel.position.set(side * 0.88, 0.47, axle * 1.58);
+      const tire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.47, 0.47, 0.34, 24),
+        materials.rubber,
+      );
+      tire.rotation.z = Math.PI / 2;
+      tire.castShadow = true;
+      tire.receiveShadow = true;
+      wheel.add(tire);
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.29, 0.29, 0.355, 20),
+        metal,
+      );
+      rim.rotation.z = Math.PI / 2;
+      rim.castShadow = true;
+      wheel.add(rim);
+      const hub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.37, 16),
+        trim,
+      );
+      hub.rotation.z = Math.PI / 2;
+      wheel.add(hub);
+      for (const face of [-1, 1]) {
+        for (let spokeIndex = 0; spokeIndex < 8; spokeIndex += 1) {
+          const angle = (spokeIndex / 8) * Math.PI * 2;
+          const spoke = box(
+            wheel,
+            0.055,
+            0.07,
+            0.22,
+            metal,
+            [
+              face * 0.19,
+              Math.sin(angle) * 0.18,
+              Math.cos(angle) * 0.18,
+            ],
+          );
+          spoke.rotation.x = -angle;
+        }
+      }
+      shell.add(wheel);
+      wheels.push({ group: wheel, front: axle < 0 });
+    }
+  }
   box(shell, 1.84, 0.09, 0.08, trim, [0, 1.03, 2.34], { castShadow: true });
   box(shell, 1.9, 0.07, 0.14, paint, [0, 1.08, 2.38], { castShadow: true });
   box(shell, 0.06, 0.3, 0.26, trim, [0, 0.67, 2.48]);
   for (const side of [-1, 1]) {
-    const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.22, 12), metal);
+    const exhaust = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.075, 0.22, 12),
+      metal,
+    );
     exhaust.rotation.x = Math.PI / 2;
     exhaust.position.set(side * 0.58, 0.48, 2.51);
     shell.add(exhaust);
     box(shell, 0.36, 0.045, 0.025, trim, [side * 0.9, 0.72, 0.04]);
+
+    const flameMaterial = new THREE.MeshBasicMaterial({
+      color: "#ff7a22",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const flame = new THREE.Mesh(exhaustFlameGeometry, flameMaterial);
+    flame.rotation.x = Math.PI / 2;
+    flame.position.set(side * 0.58, 0.48, 2.88);
+    flame.visible = false;
+    shell.add(flame);
+
+    const flameCore = new THREE.Mesh(
+      exhaustFlameGeometry,
+      new THREE.MeshBasicMaterial({
+        color: "#fff2a1",
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    flameCore.scale.set(0.54, 0.72, 0.54);
+    flameCore.rotation.x = Math.PI / 2;
+    flameCore.position.set(side * 0.58, 0.48, 2.9);
+    flameCore.visible = false;
+    shell.add(flameCore);
+
+    const groundFlash = new THREE.PointLight("#ff6428", 0, 13, 2);
+    groundFlash.position.set(side * 0.58, 0.22, 3.05);
+    car.add(groundFlash);
+    exhaustEffects.push({ flame, flameCore, groundFlash, side });
   }
 
   const headlightSources = [];
   const taillightSources = [];
+  const headlightGlares = [];
   for (const side of [-1, 1]) {
     const beam = new THREE.SpotLight("#d8eaff", 0, 105, 0.38, 0.52, 1.5);
     beam.position.set(side * 0.62, 0.82, -2.48);
@@ -972,28 +2255,108 @@ function createCar() {
     headlightGlow.position.set(side * 0.65, 0.67, -2.49);
     car.add(headlightGlow);
     headlightSources.push({ light: headlightGlow, intensity: 11 });
+    headlightGlares.push(
+      addLightGlare(car, "#dcecff", [side * 0.65, 0.67, -2.57], 3.4),
+    );
 
     const tailGlow = new THREE.PointLight("#ff1426", 0, 9, 2);
     tailGlow.position.set(side * 0.55, 0.94, 2.48);
     car.add(tailGlow);
     taillightSources.push({ light: tailGlow, intensity: 7 });
+    const tailGlare = addLightGlare(
+      car,
+      "#ff2535",
+      [side * 0.55, 0.94, 2.58],
+      2.5,
+    );
+    tailGlare.material.opacity = 0.4;
   }
 
-  const underglow = new THREE.PointLight("#168cff", 14, 6, 2);
-  underglow.position.set(0, 0.28, 0);
-  car.add(underglow);
-
-  car.position.set(0, 0.48, 2);
+  car.traverse((object) => {
+    if (!object.isMesh) return;
+    const meshMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    object.castShadow = !meshMaterials.some((material) => material.transparent);
+    object.receiveShadow = true;
+  });
+  car.position.set(0, 0.04, 2);
   scene.add(car);
-  return { car, shell, headlightSources, taillightSources, headlamp, tailLamp };
+  return {
+    car,
+    shell,
+    wheels,
+    exhaustEffects,
+    headlightSources,
+    taillightSources,
+    headlightGlares,
+    headlamp,
+    tailLamp,
+  };
 }
 
 const { route, boostPads } = buildWorld();
-const trackSamples = Array.from({ length: 801 }, (_, index) => {
-  const t = index / 800;
-  return { t, point: route.getPointAt(t) };
+const trackSamples = Array.from({ length: 1601 }, (_, index) => {
+  const t = index / 1600;
+  return {
+    t,
+    point: route.getPointAt(t),
+    tangent: route.getTangentAt(t),
+  };
 });
-const { car, shell, headlightSources, taillightSources, headlamp, tailLamp } = createCar();
+const {
+  car,
+  shell,
+  wheels,
+  exhaustEffects,
+  headlightSources,
+  taillightSources,
+  headlightGlares,
+  headlamp,
+  tailLamp,
+} = createCar();
+const speedBlurGhosts = [2.2, 4.4].map((distance) => {
+  const ghost = shell.clone(true);
+  const ghostMaterials = [];
+  ghost.traverse((object) => {
+    if (!object.isMesh) return;
+    object.castShadow = false;
+    object.receiveShadow = false;
+    const sourceMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    const translucentMaterials = sourceMaterials.map((sourceMaterial) => {
+      const material = sourceMaterial.clone();
+      const baseOpacity = sourceMaterial.transparent
+        ? sourceMaterial.opacity
+        : 0.24;
+      material.transparent = true;
+      material.opacity = 0;
+      material.depthWrite = false;
+      ghostMaterials.push({ material, baseOpacity });
+      return material;
+    });
+    object.material = Array.isArray(object.material)
+      ? translucentMaterials
+      : translucentMaterials[0];
+  });
+  ghost.visible = false;
+  scene.add(ghost);
+  return { ghost, distance, materials: ghostMaterials };
+});
+for (let index = 0; index < 48; index += 1) {
+  const material = materials.boostTrail.clone();
+  const mesh = new THREE.Mesh(boostTrailGeometry, material);
+  mesh.visible = false;
+  scene.add(mesh);
+  boostTrails.push({
+    mesh,
+    material,
+    age: 0,
+    lifetime: 0.38,
+    velocity: new THREE.Vector3(),
+  });
+}
 const smokeGeometry = new THREE.SphereGeometry(0.55, 7, 6);
 const smokeParticles = Array.from({ length: 48 }, () => {
   const material = new THREE.MeshBasicMaterial({
@@ -1008,12 +2371,22 @@ const smokeParticles = Array.from({ length: 48 }, () => {
   return { mesh, material, age: 0, lifetime: 1, velocity: new THREE.Vector3() };
 });
 
+scene.traverse((object) => {
+  if (!object.isMesh || object === sky) return;
+  const materialsForMesh = Array.isArray(object.material)
+    ? object.material
+    : [object.material];
+  object.castShadow = !materialsForMesh.some((material) => material.transparent);
+  object.receiveShadow = true;
+});
+
 const state = {
   speed: 0,
+  gear: 0,
+  shiftTimer: 0,
   lateralSpeed: 0,
   drift: 0,
   boostTimer: 0,
-  hoverPhase: 0,
   lightsOn: false,
   manualLights: false,
   dayElapsed: 0,
@@ -1025,13 +2398,187 @@ const state = {
   pointerY: 0,
   yaw: 0,
   started: false,
+  falling: false,
+  crashed: false,
+  fallVelocityX: 0,
+  fallVelocityY: 0,
+  fallVelocityZ: 0,
+  fallSpinX: 0,
+  fallSpinZ: 0,
+  fallBounces: 0,
+  pitch: 0,
+  boosting: false,
+  backfireTimer: 0,
+  backfireQuickPops: 0,
+  backfireQuickTimer: 0,
+  backfireLongTimer: 0,
+  backfireLongPlayed: false,
+  wasDecelerating: false,
   distance: 0,
+  wasBoosting: false,
+  wasDrifting: false,
 };
 const keys = new Set();
 const touchControls = new Set();
 let messageTimeout;
 let smokeTimer = 0;
 let smokeIndex = 0;
+let boostTrailIndex = 0;
+let audioSystem = null;
+
+function createAudioSystem() {
+  const AudioContextClass = window.AudioContext;
+  if (!AudioContextClass) return null;
+  const context = new AudioContextClass();
+  const master = context.createGain();
+  master.gain.value = 0.48;
+  master.connect(context.destination);
+
+  const engineOscillators = [1, 1.5, 2.98].map((harmonic, index) => {
+    const oscillator = context.createOscillator();
+    const harmonicGain = context.createGain();
+    oscillator.type = index === 1 ? "triangle" : "sawtooth";
+    oscillator.detune.value = index === 2 ? 3 : 0;
+    harmonicGain.gain.value = [0.58, 0.26, 0.12][index];
+    oscillator.connect(harmonicGain);
+    return { oscillator, harmonic, harmonicGain };
+  });
+  const engineFilter = context.createBiquadFilter();
+  const engineGain = context.createGain();
+  engineFilter.type = "lowpass";
+  engineFilter.frequency.value = 560;
+  engineFilter.Q.value = 0.75;
+  engineGain.gain.value = 0.0001;
+  for (const { oscillator, harmonicGain } of engineOscillators) {
+    harmonicGain.connect(engineFilter);
+    oscillator.start();
+  }
+  engineFilter.connect(engineGain).connect(master);
+
+  const accelerationOscillator = context.createOscillator();
+  const accelerationFilter = context.createBiquadFilter();
+  const accelerationGain = context.createGain();
+  accelerationOscillator.type = "sawtooth";
+  accelerationFilter.type = "lowpass";
+  accelerationFilter.frequency.value = 900;
+  accelerationFilter.Q.value = 1.1;
+  accelerationGain.gain.value = 0.0001;
+  accelerationOscillator.connect(accelerationFilter)
+    .connect(accelerationGain)
+    .connect(master);
+  accelerationOscillator.start();
+
+  const driftBuffer = context.createBuffer(
+    1,
+    context.sampleRate,
+    context.sampleRate,
+  );
+  const driftData = driftBuffer.getChannelData(0);
+  for (let index = 0; index < driftData.length; index += 1) {
+    driftData[index] = Math.random() * 2 - 1;
+  }
+  const driftNoise = context.createBufferSource();
+  const driftFilter = context.createBiquadFilter();
+  const driftGain = context.createGain();
+  driftNoise.buffer = driftBuffer;
+  driftNoise.loop = true;
+  driftFilter.type = "bandpass";
+  driftFilter.frequency.value = 1250;
+  driftFilter.Q.value = 0.65;
+  driftGain.gain.value = 0;
+  driftNoise.connect(driftFilter).connect(driftGain).connect(master);
+  driftNoise.start();
+  context.resume().catch(() => {});
+
+  function tone(frequency, endFrequency, duration, volume, type = "sine") {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      Math.max(1, endFrequency),
+      now + duration,
+    );
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain).connect(master);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.02);
+  }
+
+  return {
+    update(speed, accelerating, boosting, drifting, gearProgress, shiftAmount) {
+      const now = context.currentTime;
+      const speedRatio = Math.min(
+        Math.abs(speed) / MAX_DRIVE_SPEED,
+        1,
+      );
+      const rpmTone =
+        48 + Math.max(0, state.gear - 1) * 17 + gearProgress * 85 +
+        (accelerating ? 18 : 0);
+      const shiftDip = 1 - shiftAmount * 0.42;
+      for (const { oscillator, harmonic } of engineOscillators) {
+        oscillator.frequency.setTargetAtTime(
+          rpmTone * harmonic * shiftDip,
+          now,
+          accelerating ? 0.09 : 0.22,
+        );
+      }
+      engineFilter.frequency.setTargetAtTime(
+        360 + gearProgress * 1050 + (accelerating ? 240 : 0),
+        now,
+        accelerating ? 0.12 : 0.28,
+      );
+      engineGain.gain.setTargetAtTime(
+        (0.052 + speedRatio * 0.065 + (accelerating ? 0.025 : 0)) *
+          (1 - shiftAmount * 0.65),
+        now,
+        accelerating ? 0.1 : 0.22,
+      );
+      accelerationOscillator.frequency.setTargetAtTime(
+        rpmTone * 2.05 * shiftDip + (boosting ? 90 : 0),
+        now,
+        accelerating ? 0.09 : 0.22,
+      );
+      accelerationFilter.frequency.setTargetAtTime(
+        800 + gearProgress * 1200 + (boosting ? 300 : 0),
+        now,
+        accelerating ? 0.12 : 0.25,
+      );
+      accelerationGain.gain.setTargetAtTime(
+        accelerating ? 0.028 + speedRatio * 0.042 : 0.0001,
+        now,
+        accelerating ? 0.36 : 0.62,
+      );
+      driftGain.gain.setTargetAtTime(
+        drifting ? 0.035 + speedRatio * 0.12 : 0.0001,
+        now,
+        0.1,
+      );
+      driftFilter.frequency.setTargetAtTime(750 + speedRatio * 1050, now, 0.12);
+    },
+    boost() {
+      tone(185, 720, 0.48, 0.22, "triangle");
+    },
+    backfire() {
+      tone(118, 46, 0.16, 0.17, "sawtooth");
+      tone(640, 125, 0.11, 0.055, "square");
+    },
+    shift() {
+      tone(220, 92, 0.12, 0.14, "sawtooth");
+      tone(720, 180, 0.075, 0.075, "square");
+    },
+    driftStart() {
+      tone(680, 330, 0.28, 0.1, "sawtooth");
+    },
+    honk() {
+      tone(420, 405, 0.32, 0.2, "square");
+      tone(510, 490, 0.32, 0.15, "square");
+    },
+  };
+}
 
 camera.position.set(0, 8, 16);
 camera.lookAt(0, 1, -8);
@@ -1040,7 +2587,10 @@ function showMessage(text) {
   message.textContent = text;
   message.classList.add("visible");
   window.clearTimeout(messageTimeout);
-  messageTimeout = window.setTimeout(() => message.classList.remove("visible"), 1800);
+  messageTimeout = window.setTimeout(
+    () => message.classList.remove("visible"),
+    1800,
+  );
 }
 
 function updateDayCycle(delta, time) {
@@ -1048,20 +2598,30 @@ function updateDayCycle(delta, time) {
   const phasePosition = state.dayElapsed / DAY_PHASE_SECONDS;
   const phaseIndex = Math.floor(phasePosition);
   const phaseProgress = phasePosition - phaseIndex;
-  const blend = THREE.MathUtils.smoothstep(phaseProgress, 0.88, 1);
+  const blend = THREE.MathUtils.smoothstep(phaseProgress, 0.55, 1);
   const current = dayPalette[phaseIndex];
   const next = dayPalette[(phaseIndex + 1) % dayPalette.length];
-  const interpolateColor = (target, from, to) => target.copy(from).lerp(to, blend);
+  const interpolateColor = (target, from, to) =>
+    target.copy(from).lerp(to, blend);
 
   interpolateColor(dayScratch.top, current.topColor, next.topColor);
   interpolateColor(dayScratch.horizon, current.horizonColor, next.horizonColor);
   interpolateColor(dayScratch.sun, current.sunColor, next.sunColor);
   interpolateColor(dayScratch.sky, current.skyColor, next.skyColor);
   interpolateColor(dayScratch.ground, current.groundColor, next.groundColor);
-  const intensity = THREE.MathUtils.lerp(current.intensity, next.intensity, blend);
-  const elevation = THREE.MathUtils.lerp(current.elevation, next.elevation, blend);
+  const intensity = THREE.MathUtils.lerp(
+    current.intensity,
+    next.intensity,
+    blend,
+  );
+  const elevation = THREE.MathUtils.lerp(
+    current.elevation,
+    next.elevation,
+    blend,
+  );
   const night = THREE.MathUtils.lerp(current.night, next.night, blend);
-  const azimuth = (state.dayElapsed / DAY_CYCLE_SECONDS) * Math.PI * 2 - Math.PI / 2;
+  const azimuth =
+    (state.dayElapsed / DAY_CYCLE_SECONDS) * Math.PI * 2 - Math.PI / 2;
   const horizontal = Math.cos(elevation);
   const sunDirection = new THREE.Vector3(
     Math.cos(azimuth) * horizontal,
@@ -1080,74 +2640,236 @@ function updateDayCycle(delta, time) {
   scene.fog.color.copy(dayScratch.horizon);
   hemisphere.color.copy(dayScratch.sky);
   hemisphere.groundColor.copy(dayScratch.ground);
-  hemisphere.intensity = THREE.MathUtils.lerp(0.42, 1.65, 1 - night);
+  hemisphere.intensity = THREE.MathUtils.lerp(0.004, 1.5, 1 - night);
   ambient.color.copy(dayScratch.sun);
-  ambient.intensity = THREE.MathUtils.lerp(0.14, 0.42, 1 - night);
+  ambient.intensity = THREE.MathUtils.lerp(0.002, 0.4, 1 - night);
   sunlight.color.copy(dayScratch.sun);
   sunlight.intensity = intensity;
   sunlight.position.copy(car.position).addScaledVector(sunDirection, 650);
   sunlight.target.position.copy(car.position);
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.05, 1.3, 1 - night);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(0.55, 1.32, 1 - night);
+  scene.fog.near = THREE.MathUtils.lerp(45, 260, 1 - night);
+  scene.fog.far = THREE.MathUtils.lerp(520, 2400, 1 - night);
 
-  const nightLamp = THREE.MathUtils.smoothstep(night, 0.04, 0.3);
+  const nightLamp = THREE.MathUtils.smoothstep(night, 0.12, 0.48);
   materials.streetBulb.emissiveIntensity = nightLamp * 5.5;
   for (const fixture of streetlightFixtures) {
-    fixture.light.intensity = nightLamp * 24;
+    fixture.light.intensity = nightLamp * 18;
     fixture.glow.material.opacity = nightLamp * 0.23;
+    fixture.glare.material.opacity = nightLamp * 0.82;
     fixture.bulb.visible = nightLamp > 0.01;
   }
   for (const light of bridgeAccentLights) light.intensity = nightLamp * 7;
-
-  if (!state.manualLights) {
-    const shouldUseHeadlights = night > 0.22;
-    if (state.lightsOn !== shouldUseHeadlights) setHeadlights(shouldUseHeadlights);
+  for (const traffic of trafficCars) {
+    for (const glare of traffic.headlightGlares) {
+      glare.material.opacity = nightLamp * 0.78;
+    }
   }
 
-  const secondsLeft = Math.ceil(DAY_PHASE_SECONDS - (phasePosition % 1) * DAY_PHASE_SECONDS);
-  const minutes = Math.floor(secondsLeft / 60).toString().padStart(2, "0");
+  if (!state.manualLights) {
+    const shouldUseHeadlights = night > 0.16;
+    if (state.lightsOn !== shouldUseHeadlights)
+      setHeadlights(shouldUseHeadlights);
+  }
+
+  const secondsLeft = Math.ceil(
+    DAY_PHASE_SECONDS - (phasePosition % 1) * DAY_PHASE_SECONDS,
+  );
+  const minutes = Math.floor(secondsLeft / 60)
+    .toString()
+    .padStart(2, "0");
   const seconds = (secondsLeft % 60).toString().padStart(2, "0");
   dayPhaseDisplay.textContent = `${current.name} · ${minutes}:${seconds}`;
 }
 
 function setHeadlights(enabled) {
   state.lightsOn = enabled;
-  for (const { light, intensity } of headlightSources) light.intensity = enabled ? intensity : 0;
-  for (const { light, intensity } of taillightSources) light.intensity = enabled ? intensity : 0;
+  for (const { light, intensity } of headlightSources)
+    light.intensity = enabled ? intensity : 0;
+  for (const { light, intensity } of taillightSources)
+    light.intensity = enabled ? intensity : 0;
+  for (const glare of headlightGlares) {
+    glare.material.opacity = enabled ? 0.95 : 0;
+  }
   headlamp.emissiveIntensity = enabled ? 7 : 0.45;
   tailLamp.emissiveIntensity = enabled ? 5 : 1.2;
   lightsButton.setAttribute("aria-pressed", String(enabled));
   lightsLabel.textContent = enabled ? "Lights on" : "Lights off";
-  lightsButton.title = enabled ? "Turn headlights off (L)" : "Turn headlights on (L)";
+  lightsButton.title = enabled
+    ? "Turn headlights off (L)"
+    : "Turn headlights on (L)";
 }
 
 function isPressed(...controls) {
-  return controls.some((control) => keys.has(control) || touchControls.has(control));
+  return controls.some(
+    (control) => keys.has(control) || touchControls.has(control),
+  );
 }
 
-function collides(x, z) {
-  return obstacles.some((obstacle) => {
-    if (obstacle.maxY !== undefined && car.position.y > obstacle.maxY) return false;
-    const nearestX = THREE.MathUtils.clamp(x, obstacle.x - obstacle.halfWidth, obstacle.x + obstacle.halfWidth);
-    const nearestZ = THREE.MathUtils.clamp(z, obstacle.z - obstacle.halfDepth, obstacle.z + obstacle.halfDepth);
+function collides(x, z, height = car.position.y) {
+  const hitsObstacle = obstacles.some((obstacle) => {
+    if (obstacle.minY !== undefined && height < obstacle.minY) return false;
+    if (obstacle.maxY !== undefined && height > obstacle.maxY) return false;
+    const nearestX = THREE.MathUtils.clamp(
+      x,
+      obstacle.x - obstacle.halfWidth,
+      obstacle.x + obstacle.halfWidth,
+    );
+    const nearestZ = THREE.MathUtils.clamp(
+      z,
+      obstacle.z - obstacle.halfDepth,
+      obstacle.z + obstacle.halfDepth,
+    );
     const dx = x - nearestX;
     const dz = z - nearestZ;
     return dx * dx + dz * dz < 2.5 * 2.5;
   });
+  if (hitsObstacle) return true;
+
+  const hitsTraffic = trafficCars.some((traffic) => {
+    if (Math.abs(height - traffic.car.position.y) > 2.5) return false;
+    const dx = x - traffic.car.position.x;
+    const dz = z - traffic.car.position.z;
+    const yaw = traffic.car.rotation.y;
+    const lateral = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+    return Math.abs(lateral) < 2.7 && Math.abs(forward) < 4.4;
+  });
+  if (hitsTraffic) return true;
+
+  return pedestrians.some(
+    (pedestrian) =>
+      Math.abs(height - pedestrian.person.position.y) < 2 &&
+      Math.hypot(
+        x - pedestrian.person.position.x,
+        z - pedestrian.person.position.z,
+      ) < 2.2,
+  );
 }
 
 function nearestTrackPoint(x, z) {
-  let nearest = trackSamples[0].point;
+  let nearestT = 0;
+  let nearestX = trackSamples[0].point.x;
+  let nearestY = trackSamples[0].point.y;
+  let nearestZ = trackSamples[0].point.z;
+  let nearestTangent = trackSamples[0].tangent;
   let nearestDistanceSquared = Infinity;
-  for (const sample of trackSamples) {
-    const dx = x - sample.point.x;
-    const dz = z - sample.point.z;
+  for (let index = 0; index < trackSamples.length - 1; index += 1) {
+    const start = trackSamples[index];
+    const end = trackSamples[index + 1];
+    const segmentX = end.point.x - start.point.x;
+    const segmentZ = end.point.z - start.point.z;
+    const lengthSquared = segmentX * segmentX + segmentZ * segmentZ;
+    const progress = lengthSquared === 0
+      ? 0
+      : THREE.MathUtils.clamp(
+          ((x - start.point.x) * segmentX + (z - start.point.z) * segmentZ) / lengthSquared,
+          0,
+          1,
+        );
+    const projectedX = start.point.x + segmentX * progress;
+    const projectedZ = start.point.z + segmentZ * progress;
+    const dx = x - projectedX;
+    const dz = z - projectedZ;
     const distanceSquared = dx * dx + dz * dz;
     if (distanceSquared < nearestDistanceSquared) {
-      nearest = sample.point;
       nearestDistanceSquared = distanceSquared;
+      nearestT = THREE.MathUtils.lerp(start.t, end.t, progress);
+      nearestX = projectedX;
+      nearestY = THREE.MathUtils.lerp(start.point.y, end.point.y, progress);
+      nearestZ = projectedZ;
+      nearestTangent = start.tangent.clone().lerp(end.tangent, progress).normalize();
     }
   }
-  return { point: nearest, distance: Math.sqrt(nearestDistanceSquared) };
+  return {
+    point: new THREE.Vector3(nearestX, nearestY, nearestZ),
+    t: nearestT,
+    tangent: nearestTangent,
+    distance: Math.sqrt(nearestDistanceSquared),
+  };
+}
+
+function groundHeightAt(x, z) {
+  return Math.abs(x) < 560 && Math.abs(z - damWallZ) < 17 ? 45 : 0;
+}
+
+function startFall(velocityX, velocityZ) {
+  state.falling = true;
+  state.fallBounces = 0;
+  state.fallVelocityX = velocityX;
+  state.fallVelocityY = Math.max(1.5, Math.abs(state.speed) * 0.045);
+  state.fallVelocityZ = velocityZ;
+  state.fallSpinX = 2.3;
+  state.fallSpinZ = (Math.random() - 0.5) * 3.5;
+  showMessage("Off the road! Brace for impact.");
+}
+
+function updateFalling(delta) {
+  state.fallVelocityY -= 24 * delta;
+  state.fallVelocityX *= Math.exp(-0.3 * delta);
+  state.fallVelocityZ *= Math.exp(-0.3 * delta);
+  car.position.x += state.fallVelocityX * delta;
+  car.position.y += state.fallVelocityY * delta;
+  car.position.z += state.fallVelocityZ * delta;
+  car.rotation.x += state.fallSpinX * delta;
+  car.rotation.z += state.fallSpinZ * delta;
+
+  const groundHeight = groundHeightAt(car.position.x, car.position.z);
+  if (car.position.y <= groundHeight + 0.04) {
+    car.position.y = groundHeight + 0.04;
+    const impact = Math.abs(state.fallVelocityY);
+    if (state.fallBounces < 2 && impact > 4) {
+      state.fallVelocityY = impact * (state.fallBounces === 0 ? 0.32 : 0.16);
+      state.fallSpinX *= 0.58;
+      state.fallSpinZ *= 0.58;
+      state.fallBounces += 1;
+    } else {
+      state.falling = false;
+      state.crashed = true;
+      state.speed = 0;
+      state.gear = 0;
+      state.shiftTimer = 0;
+      state.lateralSpeed = 0;
+      speedDisplay.textContent = "000";
+      gearDisplay.textContent = "P";
+      showMessage("Wrecked! Press R to flip the car where it landed.");
+    }
+  }
+}
+
+function recoverCar() {
+  const groundHeight = groundHeightAt(car.position.x, car.position.z);
+  car.position.y = groundHeight + 0.04;
+  car.rotation.set(0, state.yaw, 0);
+  shell.rotation.set(0, 0, 0);
+  state.pitch = 0;
+  state.speed = 0;
+  state.gear = 0;
+  state.shiftTimer = 0;
+  state.lateralSpeed = 0;
+  state.boostTimer = 0;
+  state.drift = 0;
+  state.wasBoosting = false;
+  state.wasDrifting = false;
+  state.falling = false;
+  state.crashed = false;
+  showMessage("Back on the road.");
+}
+
+function updateChaseCamera(delta, speedRatio) {
+  const cameraDistance = 14;
+  const cameraYaw = state.yaw + state.lookYaw;
+  const horizontalDistance = Math.cos(state.lookPitch) * cameraDistance;
+  const targetCamera = new THREE.Vector3(
+    car.position.x + Math.sin(cameraYaw) * horizontalDistance,
+    car.position.y +
+      1.1 +
+      Math.sin(state.lookPitch) * cameraDistance +
+      speedRatio * 0.3,
+    car.position.z + Math.cos(cameraYaw) * horizontalDistance,
+  );
+  camera.position.lerp(targetCamera, 1 - Math.exp(-4.2 * delta));
+  camera.lookAt(car.position.x, car.position.y + 0.95, car.position.z);
 }
 
 function spawnSmoke(x, z, direction) {
@@ -1180,38 +2902,233 @@ function updateSmoke(delta) {
   }
 }
 
+function spawnBoostTrail(side) {
+  const trail = boostTrails[boostTrailIndex];
+  boostTrailIndex = (boostTrailIndex + 1) % boostTrails.length;
+  const length = 2.4 + Math.min(
+    Math.abs(state.speed) * 2.25,
+    MAX_DISPLAY_SPEED_MPH,
+  ) * 0.004;
+  const rearX = Math.sin(state.yaw) * 2.55 + Math.cos(state.yaw) * side * 0.53;
+  const rearZ = Math.cos(state.yaw) * 2.55 - Math.sin(state.yaw) * side * 0.53;
+  const backX = Math.sin(state.yaw);
+  const backZ = Math.cos(state.yaw);
+  trail.age = 0;
+  trail.lifetime = 0.28 + Math.random() * 0.16;
+  trail.mesh.visible = true;
+  trail.mesh.position.set(
+    car.position.x + rearX + backX * length * 0.5,
+    car.position.y + 0.94,
+    car.position.z + rearZ + backZ * length * 0.5,
+  );
+  trail.mesh.rotation.set(0, state.yaw, Math.sin(state.yaw) * 0.05, "YXZ");
+  trail.mesh.scale.set(1, 1, length);
+  trail.material.opacity = 0.82;
+  trail.velocity.set(
+    backX * (8 + Math.abs(state.speed) * 0.12),
+    0,
+    backZ * (8 + Math.abs(state.speed) * 0.12),
+  );
+}
+
+function updateBoostTrails(delta) {
+  if (state.boosting && !state.falling && !state.crashed && Math.abs(state.speed) > 15) {
+    boostTrailTimer -= delta;
+    while (boostTrailTimer <= 0) {
+      spawnBoostTrail(-1);
+      spawnBoostTrail(1);
+      boostTrailTimer += 0.035;
+    }
+  } else {
+    boostTrailTimer = 0;
+  }
+
+  for (const trail of boostTrails) {
+    if (!trail.mesh.visible) continue;
+    trail.age += delta;
+    if (trail.age >= trail.lifetime) {
+      trail.mesh.visible = false;
+      continue;
+    }
+    trail.mesh.position.addScaledVector(trail.velocity, delta);
+    const fade = 1 - trail.age / trail.lifetime;
+    trail.material.opacity = fade * 0.82;
+  }
+}
+
+function updateSpeedBlur(delta) {
+  const mph = Math.abs(state.speed) * 2.25;
+  const progress = THREE.MathUtils.clamp(
+    (mph - 250) / (MAX_DISPLAY_SPEED_MPH - 250),
+    0,
+    1,
+  );
+  camera.fov = THREE.MathUtils.damp(camera.fov, 62 + progress * 12, 2.4, delta);
+  camera.updateProjectionMatrix();
+
+  const visible = state.started && mph >= 250 && !state.falling && !state.crashed;
+  const opacity = visible ? 0.16 + progress * 0.32 : 0;
+  for (const { ghost, distance, materials: ghostMaterials } of speedBlurGhosts) {
+    ghost.visible = visible;
+    if (!visible) continue;
+    const backX = Math.sin(state.yaw);
+    const backZ = Math.cos(state.yaw);
+    ghost.position.set(
+      car.position.x + backX * distance * (1 + progress * 2.5),
+      car.position.y,
+      car.position.z + backZ * distance * (1 + progress * 2.5),
+    );
+    ghost.rotation.copy(car.rotation);
+    ghost.rotation.z += shell.rotation.z;
+    ghost.scale.set(1, 1, 1 + progress * distance * 0.12);
+    for (const { material, baseOpacity } of ghostMaterials) {
+      material.opacity = baseOpacity * opacity;
+    }
+  }
+}
+
+function updateBackfireEffects(delta) {
+  state.backfireTimer = Math.max(0, state.backfireTimer - delta);
+  const fade = state.backfireTimer / 0.18;
+  for (const effect of exhaustEffects) {
+    const active = fade > 0;
+    effect.flame.visible = active;
+    effect.flameCore.visible = active;
+    if (!active) {
+      effect.groundFlash.intensity = 0;
+      continue;
+    }
+
+    const flicker = 0.78 + Math.sin((0.18 - state.backfireTimer) * 90 + effect.side) * 0.22;
+    effect.flame.material.opacity = fade * flicker;
+    effect.flameCore.material.opacity = fade * 0.96;
+    effect.flame.scale.set(0.7 + fade * 0.4, 0.55 + fade * 0.85, 0.7 + fade * 0.4);
+    effect.flameCore.scale.set(
+      0.32 + fade * 0.22,
+      0.38 + fade * 0.4,
+      0.32 + fade * 0.22,
+    );
+    effect.groundFlash.intensity = fade * 26 * flicker;
+  }
+}
+
+function triggerBackfire() {
+  state.backfireTimer = 0.18;
+  audioSystem?.backfire();
+}
+
 function updateDriving(delta) {
   if (!state.started) return;
-  state.hoverPhase += delta * 2.2;
-
+  if (state.falling) {
+    updateFalling(delta);
+    updateChaseCamera(delta, Math.min(Math.abs(state.speed) / 18, 1));
+    audioSystem?.update(0, false, false, false);
+    return;
+  }
+  if (state.crashed) {
+    updateChaseCamera(delta, 0);
+    return;
+  }
   const accelerating = isPressed("w", "arrowup", "accelerate");
   const braking = isPressed("s", "arrowdown", "brake");
-  const steering = Number(isPressed("a", "arrowleft", "left")) - Number(isPressed("d", "arrowright", "right"));
+  const steering =
+    Number(isPressed("a", "arrowleft", "left")) -
+    Number(isPressed("d", "arrowright", "right"));
   const handbrake = isPressed(" ", "space");
+  const speedBeforeThrottle = state.speed;
   state.boostTimer = Math.max(0, state.boostTimer - delta);
   const boost = isPressed("shift") || state.boostTimer > 0;
-  const maxSpeed = boost ? 63 : 48;
+  const maxSpeed = MAX_DRIVE_SPEED;
+  state.boosting = boost && Math.abs(state.speed) > 15;
+  if (boost && !state.wasBoosting) audioSystem?.boost();
+  state.wasBoosting = boost;
 
-  if (accelerating) state.speed += 27 * delta;
-  else if (braking) state.speed -= (state.speed > 1 ? 46 : 17) * delta;
-  else state.speed *= Math.exp(-0.54 * delta);
+  if (accelerating) {
+    const speedFraction = Math.min(Math.max(state.speed, 0) / maxSpeed, 1);
+    state.speed +=
+      5.2 * (1 - speedFraction * 0.22) * (boost ? 1.16 : 1) * delta;
+  } else if (braking) {
+    state.speed -= (state.speed > 1 ? 46 : 17) * delta;
+  } else {
+    state.speed *= Math.exp(-0.54 * delta);
+  }
 
   state.speed = THREE.MathUtils.clamp(state.speed, -16, maxSpeed);
   if (handbrake) state.speed *= Math.exp(-0.32 * delta);
+  const decelerating =
+    !accelerating &&
+    speedBeforeThrottle > 8 &&
+    state.speed > 5 &&
+    state.speed < speedBeforeThrottle - 0.035;
+  if (decelerating && !state.wasDecelerating) {
+    state.backfireQuickPops = 2;
+    state.backfireQuickTimer = 0;
+    state.backfireLongTimer = 1.15;
+    state.backfireLongPlayed = false;
+  }
+  if (decelerating) {
+    state.backfireQuickTimer -= delta;
+    state.backfireLongTimer -= delta;
+    if (state.backfireQuickPops > 0 && state.backfireQuickTimer <= 0) {
+      triggerBackfire();
+      state.backfireQuickPops -= 1;
+      state.backfireQuickTimer = 0.16;
+    } else if (
+      state.backfireQuickPops === 0 &&
+      !state.backfireLongPlayed &&
+      state.backfireLongTimer <= 0
+    ) {
+      triggerBackfire();
+      state.backfireLongPlayed = true;
+    }
+  } else {
+    state.backfireQuickPops = 0;
+    state.backfireQuickTimer = 0;
+    state.backfireLongTimer = 0;
+    state.backfireLongPlayed = false;
+  }
+  if (accelerating) state.backfireTimer = 0;
+  state.wasDecelerating = decelerating;
 
   const speedRatio = Math.min(Math.abs(state.speed) / 18, 1);
-  state.drift = THREE.MathUtils.damp(state.drift, handbrake && speedRatio > 0.25 ? 1 : 0, 3.2, delta);
+  state.drift = THREE.MathUtils.damp(
+    state.drift,
+    handbrake && speedRatio > 0.25 ? 1 : 0,
+    3.2,
+    delta,
+  );
+  if (state.drift > 0.25 && !state.wasDrifting) audioSystem?.driftStart();
+  state.wasDrifting = state.drift > 0.25;
   if (Math.abs(state.speed) > 0.6) {
-    state.yaw += steering * speedRatio * delta * (handbrake ? 2.05 : 1.65) * Math.sign(state.speed);
+    state.yaw +=
+      steering *
+      speedRatio *
+      delta *
+      (handbrake ? 2.05 : 1.65) *
+      Math.sign(state.speed);
   }
   if (Math.abs(state.speed) > 1) {
-    state.lateralSpeed += steering * speedRatio * (handbrake ? 38 : 5) * delta * Math.sign(state.speed);
+    state.lateralSpeed +=
+      -steering *
+      speedRatio *
+      (handbrake ? 38 : 5) *
+      delta *
+      Math.sign(state.speed);
+  }
+  for (const wheel of wheels) {
+    wheel.group.rotation.x -= (state.speed * delta) / 0.47;
+    wheel.group.rotation.y = wheel.front ? steering * 0.42 : 0;
   }
   state.lateralSpeed *= Math.exp(-(handbrake ? 0.65 : 4.5) * delta);
   state.lateralSpeed = THREE.MathUtils.clamp(state.lateralSpeed, -20, 20);
 
   const previousX = car.position.x;
   const previousZ = car.position.z;
+  const previousTrack = nearestTrackPoint(previousX, previousZ);
+  const previousGroundHeight = groundHeightAt(previousX, previousZ);
+  const wasOnElevatedRoad =
+    previousTrack.distance < roadWidth / 2 + 1.5 &&
+    previousTrack.point.y > previousGroundHeight + 2;
   const forwardX = -Math.sin(state.yaw);
   const forwardZ = -Math.cos(state.yaw);
   const rightX = Math.cos(state.yaw);
@@ -1220,37 +3137,94 @@ function updateDriving(delta) {
   const velocityZ = forwardZ * state.speed + rightZ * state.lateralSpeed;
   car.position.x += velocityX * delta;
   car.position.z += velocityZ * delta;
+  const nearestTrack = nearestTrackPoint(car.position.x, car.position.z);
+  const groundHeight = groundHeightAt(car.position.x, car.position.z);
+  const roadHeight = nearestTrack.point.y;
+  const onRoad = nearestTrack.distance < roadWidth / 2 + 1.5;
+  const leftElevatedRoad =
+    !onRoad &&
+    roadHeight > groundHeight + 2 &&
+    (nearestTrack.distance < roadWidth / 2 + 16 || wasOnElevatedRoad);
 
-  if (
-    Math.abs(car.position.x) > worldHalfWidth - 7 ||
-    car.position.z > northBoundary - 7 ||
-    car.position.z < southBoundary + 7 ||
-    collides(car.position.x, car.position.z)
-  ) {
+  if (leftElevatedRoad) {
+    startFall(velocityX, velocityZ);
+    updateChaseCamera(delta, speedRatio);
+    audioSystem?.update(0, false, false, false);
+    return;
+  }
+
+  const targetHeight = onRoad ? roadHeight : groundHeight;
+  if (collides(car.position.x, car.position.z, targetHeight + 0.04)) {
     car.position.x = previousX;
     car.position.z = previousZ;
     state.speed *= -0.16;
     state.lateralSpeed *= -0.2;
     showMessage("Easy there — watch the edge of the road.");
   }
+  if (!onRoad) {
+    state.lateralSpeed *= Math.exp(-1.6 * delta);
+  }
 
   for (const pad of boostPads) {
     pad.cooldown = Math.max(0, pad.cooldown - delta);
-    if (pad.cooldown === 0 && Math.hypot(car.position.x - pad.x, car.position.z - pad.z) < 8) {
+    if (
+      pad.cooldown === 0 &&
+      Math.hypot(car.position.x - pad.x, car.position.z - pad.z) < 8
+    ) {
       state.boostTimer = 2.2;
       state.speed = Math.min(maxSpeed, state.speed + 14);
       pad.cooldown = 7;
+      audioSystem?.boost();
       showMessage("BOOST!");
     }
   }
 
-  const nearestTrack = nearestTrackPoint(car.position.x, car.position.z);
-  const roadHeight = nearestTrack.distance < roadWidth / 2 + 3 ? nearestTrack.point.y : 0;
-  const hoverHeight = roadHeight + 0.48 + Math.sin(state.hoverPhase) * 0.025;
-  car.position.y = THREE.MathUtils.damp(car.position.y, hoverHeight, 12, delta);
+  state.shiftTimer = Math.max(0, state.shiftTimer - delta);
+  const speedMph = Math.abs(state.speed) * 2.25;
+  const nextGear = speedMph < 0.5
+    ? 0
+    : Math.min(GEARS, Math.max(1, Math.ceil(speedMph / MPH_PER_GEAR)));
+  if (nextGear !== state.gear) {
+    if (nextGear > state.gear && state.gear > 0 && accelerating) {
+      state.shiftTimer = 0.24;
+      audioSystem?.shift();
+    }
+    state.gear = nextGear;
+  }
+  const gearProgress = state.gear > 0
+    ? THREE.MathUtils.clamp(
+        (speedMph - (state.gear - 1) * MPH_PER_GEAR) / MPH_PER_GEAR,
+        0,
+        1,
+      )
+    : 0;
 
-  state.distance += Math.hypot(car.position.x - previousX, car.position.z - previousZ);
-  car.rotation.y = state.yaw;
+  car.position.y = THREE.MathUtils.damp(
+    car.position.y,
+    targetHeight + 0.04,
+    onRoad ? 12 : 14,
+    delta,
+  );
+  audioSystem?.update(
+    state.speed,
+    accelerating,
+    boost,
+    state.drift > 0.2,
+    gearProgress,
+    state.shiftTimer / 0.24,
+  );
+
+  state.distance += Math.hypot(
+    car.position.x - previousX,
+    car.position.z - previousZ,
+  );
+  const tangent = onRoad ? nearestTrack.tangent : null;
+  const roadPitch = tangent
+    ? Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z)) *
+      (state.speed < -0.5 ? -1 : 1)
+    : 0;
+  state.pitch = THREE.MathUtils.damp(state.pitch, roadPitch, 7, delta);
+  car.rotation.set(state.pitch, state.yaw, 0, "YXZ");
   shell.rotation.z = THREE.MathUtils.damp(
     shell.rotation.z,
     -steering * speedRatio * (0.055 + state.drift * 0.08),
@@ -1261,8 +3235,14 @@ function updateDriving(delta) {
     smokeTimer -= delta;
     while (smokeTimer <= 0) {
       for (const side of [-1, 1]) {
-        const rearX = car.position.x + Math.sin(state.yaw) * 1.475 + Math.cos(state.yaw) * side * 0.87;
-        const rearZ = car.position.z + Math.cos(state.yaw) * 1.475 - Math.sin(state.yaw) * side * 0.87;
+        const rearX =
+          car.position.x +
+          Math.sin(state.yaw) * 1.475 +
+          Math.cos(state.yaw) * side * 0.87;
+        const rearZ =
+          car.position.z +
+          Math.cos(state.yaw) * 1.475 -
+          Math.sin(state.yaw) * side * 0.87;
         spawnSmoke(rearX, rearZ, { x: velocityX, z: velocityZ });
       }
       smokeTimer += 0.075;
@@ -1271,23 +3251,20 @@ function updateDriving(delta) {
     smokeTimer = 0;
   }
 
-  const cameraDistance = 14;
-  const cameraYaw = state.yaw + state.lookYaw;
-  const horizontalDistance = Math.cos(state.lookPitch) * cameraDistance;
-  const targetCamera = new THREE.Vector3(
-    car.position.x + Math.sin(cameraYaw) * horizontalDistance,
-    car.position.y + 1.1 + Math.sin(state.lookPitch) * cameraDistance + speedRatio * 0.3,
-    car.position.z + Math.cos(cameraYaw) * horizontalDistance,
+  updateChaseCamera(delta, speedRatio);
+  const mph = Math.round(
+    Math.min(
+      Math.abs(state.speed) * 2.25,
+      MAX_DISPLAY_SPEED_MPH,
+    ),
   );
-  camera.position.lerp(targetCamera, 1 - Math.exp(-4.2 * delta));
-  camera.lookAt(
-    car.position.x,
-    car.position.y + 0.95,
-    car.position.z,
-  );
-  const mph = Math.round(Math.abs(state.speed) * 2.25);
   speedDisplay.textContent = String(mph).padStart(3, "0");
-  gearDisplay.textContent = state.speed < -0.5 ? "R" : state.speed > 0.5 ? (mph > 72 ? "5" : mph > 48 ? "4" : mph > 30 ? "3" : mph > 14 ? "2" : "1") : "P";
+  gearDisplay.textContent =
+    state.speed < -0.5
+      ? "R"
+      : state.gear > 0
+        ? String(state.gear)
+        : "P";
 
   districtDisplay.textContent =
     car.position.z < -1350 && Math.abs(car.position.x) < 300
@@ -1306,6 +3283,12 @@ function frame(time) {
   const delta = Math.min((time - previousTime) / 1000 || 0, 0.05);
   previousTime = time;
   updateDriving(delta);
+  updateSpeedBlur(delta);
+  if (state.started) updateTraffic(route, delta);
+  updatePedestrians(delta);
+  updateBeachWaves(delta);
+  updateBoostTrails(delta);
+  updateBackfireEffects(delta);
   updateDayCycle(delta, time);
   updateSmoke(delta);
   renderer.render(scene, camera);
@@ -1322,6 +3305,7 @@ function resize() {
 
 startButton.addEventListener("click", () => {
   state.started = true;
+  audioSystem = createAudioSystem();
   overlay.hidden = true;
   canvas.focus();
   if (document.fullscreenEnabled && !document.fullscreenElement) {
@@ -1379,9 +3363,12 @@ document.addEventListener("keydown", (event) => {
     state.manualLights = true;
     setHeadlights(!state.lightsOn);
   }
+  if (key === "r" && !event.repeat && state.crashed) recoverCar();
   keys.add(key);
 });
-document.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+document.addEventListener("keyup", (event) =>
+  keys.delete(event.key.toLowerCase()),
+);
 window.addEventListener("blur", () => {
   keys.clear();
   touchControls.clear();
@@ -1395,7 +3382,11 @@ for (const button of document.querySelectorAll("[data-control]")) {
     touchControls.add(control);
     button.setPointerCapture(event.pointerId);
   });
-  for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  for (const eventName of [
+    "pointerup",
+    "pointercancel",
+    "lostpointercapture",
+  ]) {
     button.addEventListener(eventName, () => touchControls.delete(control));
   }
 }
