@@ -316,6 +316,28 @@ h1 {
   background: #101923;
 }
 
+.speedrun-fade {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.speedrun-fade.active {
+  animation: speedrun-fade-to-black 3s ease-in forwards;
+}
+
+@keyframes speedrun-fade-to-black {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 #drive-view {
   display: block;
   width: 100%;
@@ -328,6 +350,79 @@ h1 {
 
 #drive-view.is-looking {
   cursor: grabbing;
+}
+
+.transform-flash {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.transform-flash.active {
+  animation: vehicle-morph-flash 900ms ease-out both;
+}
+
+.transform-flash::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18vmin;
+  aspect-ratio: 1;
+  border: 3px solid rgba(206, 247, 255, 0.9);
+  border-radius: 50%;
+  box-shadow:
+    0 0 24px rgba(100, 231, 242, 0.85),
+    0 0 110px rgba(100, 231, 242, 0.5),
+    inset 0 0 42px rgba(255, 255, 255, 0.62);
+  content: "";
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.35);
+}
+
+.transform-flash.active::before {
+  animation: vehicle-morph-ring 900ms cubic-bezier(0.15, 0.72, 0.24, 1) both;
+}
+
+@keyframes vehicle-morph-flash {
+  0%, 100% {
+    background: transparent;
+    opacity: 0;
+  }
+  18% {
+    background: radial-gradient(
+      circle at center,
+      rgba(219, 251, 255, 0.85),
+      rgba(65, 192, 220, 0.24) 30%,
+      transparent 72%
+    );
+    opacity: 1;
+  }
+  43% {
+    background: radial-gradient(
+      circle at center,
+      rgba(206, 247, 255, 0.18),
+      rgba(39, 169, 202, 0.12) 36%,
+      transparent 72%
+    );
+    opacity: 0.7;
+  }
+}
+
+@keyframes vehicle-morph-ring {
+  18% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(8);
+  }
 }
 
 .game-overlay {
@@ -675,7 +770,7 @@ kbd {
   .touch-controls {
     display: grid;
     width: min(100%, 520px);
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     gap: 8px;
   }
 

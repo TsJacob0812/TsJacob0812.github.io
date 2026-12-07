@@ -50,7 +50,8 @@
         </button>
 
         <div class="canvas-wrap">
-          <canvas id="drive-view" role="img" aria-label="Third-person 3D view behind a red muscle coupe. Drag to look around the car."></canvas>
+          <canvas id="drive-view" role="img" aria-label="Third-person 3D view of a red car that transforms into a plane. Drag to look around."></canvas>
+          <div class="transform-flash" id="transform-flash" aria-hidden="true"></div>
           <div class="game-overlay" id="start-overlay">
             <div class="overlay-card">
               <p class="eyebrow">𝒯𝐻𝐸 𝒞𝐼𝒯𝒴 𝐼𝒮 𝒴𝒪𝒰𝑅𝒮</p>
@@ -76,14 +77,17 @@
         </aside>
 
         <div class="game-controls">
-          <p><span class="control-caption">THROTTLE / BRAKE</span><kbd>W</kbd>/<kbd>↑</kbd> <span class="control-separator">·</span> <kbd>S</kbd>/<kbd>↓</kbd></p>
-          <p><span class="control-caption">STEER / DRIFT</span><kbd>A</kbd>/<kbd>D</kbd> <span class="control-separator">·</span> <kbd>SPACE</kbd> drift <span class="control-separator">·</span> <kbd>SHIFT</kbd> boost</p>
-          <p class="look-hint"><span class="control-caption">CAMERA / LIGHTS</span>Drag to look <span class="control-separator">·</span> <kbd>L</kbd> lights <span class="control-separator">·</span> <kbd>R</kbd> recover</p>
+          <p><span class="control-caption">DRIVE / POWER</span>Car: <kbd>W</kbd>/<kbd>S</kbd> <span class="control-separator">·</span> Plane: <kbd>W</kbd>/<kbd>S</kbd> power <span class="control-separator">·</span> <kbd>↑</kbd>/<kbd>↓</kbd> pitch <span class="control-separator">·</span> Caps: 5,000 MPH car / 1,500 MPH jet</p>
+          <p><span class="control-caption">STEER / DRIFT</span><kbd>A</kbd>/<kbd>D</kbd> <span class="control-separator">·</span> <kbd>SPACE</kbd> drift <span class="control-separator">·</span> <kbd>SHIFT</kbd> boost <span class="control-separator">·</span> <kbd>F</kbd> plane / land</p>
+          <p class="look-hint"><span class="control-caption">FLIGHT / LIGHTS</span>Drag to look <span class="control-separator">·</span> <kbd>↑</kbd>/<kbd>↓</kbd> pitch <span class="control-separator">·</span> <kbd>A</kbd>/<kbd>D</kbd> bank <span class="control-separator">·</span> <kbd>L</kbd> lights <span class="control-separator">·</span> <kbd>R</kbd> recover</p>
           <div class="touch-controls" aria-label="Touch driving controls">
             <button type="button" data-control="left" aria-label="Steer left">←</button>
             <button type="button" data-control="brake" aria-label="Brake and reverse">−</button>
+            <button type="button" data-control="climb" aria-label="Climb while flying">↗</button>
             <button type="button" data-control="accelerate" aria-label="Accelerate">↑</button>
+            <button type="button" data-control="dive" aria-label="Descend while flying">↘</button>
             <button type="button" data-control="space" aria-label="Hold to drift">⤺</button>
+            <button type="button" data-control="flight-toggle" aria-label="Transform into a plane or begin landing">F</button>
             <button type="button" data-control="right" aria-label="Steer right">→</button>
           </div>
         </div>

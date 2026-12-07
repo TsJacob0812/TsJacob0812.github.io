@@ -208,13 +208,17 @@
   letter-spacing: 0.2em;
   opacity: 0;
   transform: translate(-50%, -50%) scale(0.5);
-  transition: color 70ms ease-out, text-shadow 70ms ease-out;
+  transition:
+    color 70ms ease-out,
+    text-shadow 70ms ease-out;
   animation: clink 0.55s ease 1.3s forwards;
 }
 
 .wine-clink.is-bass-hit {
   color: #fff;
-  text-shadow: 0 0 14px #fff, 0 0 30px rgba(255, 255, 255, 0.9);
+  text-shadow:
+    0 0 14px #fff,
+    0 0 30px rgba(255, 255, 255, 0.9);
 }
 
 .wine-burst {
@@ -1869,8 +1873,14 @@ nav h1 {
   aspect-ratio: 1;
   border: 10px solid #2f1722;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 48%, #6b2b45 0%, #3f1a2b 15%, #1a0d15 28%, #09070c 55%, #120a11 100%);
+  background: radial-gradient(
+    circle at 50% 48%,
+    #6b2b45 0%,
+    #3f1a2b 15%,
+    #1a0d15 28%,
+    #09070c 55%,
+    #120a11 100%
+  );
   box-shadow:
     inset 0 0 0 7px rgba(10, 7, 10, 0.92),
     inset 0 0 18px rgba(255, 179, 196, 0.18),
@@ -1883,8 +1893,13 @@ nav h1 {
   position: absolute;
   inset: 16%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 220, 228, 0.96) 0 8%, rgba(255, 138, 164, 0.92) 9% 14%, rgba(27, 11, 15, 0.8) 15% 42%, rgba(10, 7, 11, 1) 43% 100%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 220, 228, 0.96) 0 8%,
+    rgba(255, 138, 164, 0.92) 9% 14%,
+    rgba(27, 11, 15, 0.8) 15% 42%,
+    rgba(10, 7, 11, 1) 43% 100%
+  );
   box-shadow:
     inset 0 0 18px rgba(255, 255, 255, 0.12),
     0 0 22px rgba(255, 121, 146, 0.2);
@@ -3309,7 +3324,11 @@ body:not(.coding-page)::before {
       transparent 55%
     ),
     linear-gradient(145deg, #12070a, #3b0b16 54%, #12070a);
-  background-size: 180% 180%, 150px 150px, 100% 100%, 100% 100%;
+  background-size:
+    180% 180%,
+    150px 150px,
+    100% 100%,
+    100% 100%;
 }
 
 body:not(.coding-page)::after {
@@ -3540,8 +3559,14 @@ body.music-page .boombox {
 body.music-page .speaker {
   position: relative;
   border: 10px solid #7b1f2d;
-  background:
-    radial-gradient(circle at 50% 48%, #7d2c40 0%, #4a1d2a 16%, #1b0d15 31%, #08070b 58%, #120a11 100%);
+  background: radial-gradient(
+    circle at 50% 48%,
+    #7d2c40 0%,
+    #4a1d2a 16%,
+    #1b0d15 31%,
+    #08070b 58%,
+    #120a11 100%
+  );
   box-shadow:
     inset 0 0 0 7px rgba(11, 7, 10, 0.93),
     0 0 0 3px rgba(255, 91, 104, 0.5),
@@ -3554,8 +3579,13 @@ body.music-page .speaker::before {
   position: absolute;
   inset: 16%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 225, 231, 0.96) 0 8%, rgba(255, 124, 150, 0.9) 9% 14%, rgba(26, 11, 15, 0.8) 15% 42%, rgba(7, 6, 9, 1) 43% 100%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 225, 231, 0.96) 0 8%,
+    rgba(255, 124, 150, 0.9) 9% 14%,
+    rgba(26, 11, 15, 0.8) 15% 42%,
+    rgba(7, 6, 9, 1) 43% 100%
+  );
   box-shadow:
     inset 0 0 18px rgba(255, 255, 255, 0.12),
     0 0 24px rgba(255, 91, 104, 0.18);
@@ -4842,8 +4872,14 @@ nav h1 {
   aspect-ratio: 1;
   border: 10px solid #2f1722;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 48%, #6b2b45 0%, #3f1a2b 15%, #1a0d15 28%, #09070c 55%, #120a11 100%);
+  background: radial-gradient(
+    circle at 50% 48%,
+    #6b2b45 0%,
+    #3f1a2b 15%,
+    #1a0d15 28%,
+    #09070c 55%,
+    #120a11 100%
+  );
   box-shadow:
     inset 0 0 0 7px rgba(10, 7, 10, 0.92),
     inset 0 0 18px rgba(255, 179, 196, 0.18),
@@ -4856,8 +4892,13 @@ nav h1 {
   position: absolute;
   inset: 16%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 220, 228, 0.96) 0 8%, rgba(255, 138, 164, 0.92) 9% 14%, rgba(27, 11, 15, 0.8) 15% 42%, rgba(10, 7, 11, 1) 43% 100%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 220, 228, 0.96) 0 8%,
+    rgba(255, 138, 164, 0.92) 9% 14%,
+    rgba(27, 11, 15, 0.8) 15% 42%,
+    rgba(10, 7, 11, 1) 43% 100%
+  );
   box-shadow:
     inset 0 0 18px rgba(255, 255, 255, 0.12),
     0 0 22px rgba(255, 121, 146, 0.2);
@@ -6282,7 +6323,11 @@ body:not(.coding-page)::before {
       transparent 55%
     ),
     linear-gradient(145deg, #12070a, #3b0b16 54%, #12070a);
-  background-size: 180% 180%, 150px 150px, 100% 100%, 100% 100%;
+  background-size:
+    180% 180%,
+    150px 150px,
+    100% 100%,
+    100% 100%;
 }
 
 body:not(.coding-page)::after {
@@ -6513,8 +6558,14 @@ body.music-page .boombox {
 body.music-page .speaker {
   position: relative;
   border: 10px solid #7b1f2d;
-  background:
-    radial-gradient(circle at 50% 48%, #7d2c40 0%, #4a1d2a 16%, #1b0d15 31%, #08070b 58%, #120a11 100%);
+  background: radial-gradient(
+    circle at 50% 48%,
+    #7d2c40 0%,
+    #4a1d2a 16%,
+    #1b0d15 31%,
+    #08070b 58%,
+    #120a11 100%
+  );
   box-shadow:
     inset 0 0 0 7px rgba(11, 7, 10, 0.93),
     0 0 0 3px rgba(255, 91, 104, 0.5),
@@ -6527,8 +6578,13 @@ body.music-page .speaker::before {
   position: absolute;
   inset: 16%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 225, 231, 0.96) 0 8%, rgba(255, 124, 150, 0.9) 9% 14%, rgba(26, 11, 15, 0.8) 15% 42%, rgba(7, 6, 9, 1) 43% 100%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 225, 231, 0.96) 0 8%,
+    rgba(255, 124, 150, 0.9) 9% 14%,
+    rgba(26, 11, 15, 0.8) 15% 42%,
+    rgba(7, 6, 9, 1) 43% 100%
+  );
   box-shadow:
     inset 0 0 18px rgba(255, 255, 255, 0.12),
     0 0 24px rgba(255, 91, 104, 0.18);

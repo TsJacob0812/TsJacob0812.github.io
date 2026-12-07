@@ -3,6 +3,7 @@ import * as THREE from "three";
 const canvas = document.querySelector("#drive-view");
 const overlay = document.querySelector("#start-overlay");
 const startButton = document.querySelector("#start-button");
+const transformFlash = document.querySelector("#transform-flash");
 const speedDisplay = document.querySelector("#speed");
 const gearDisplay = document.querySelector("#gear");
 const districtDisplay = document.querySelector("#district");
@@ -461,11 +462,32 @@ const northBoundary = 880;
 const southBoundary = -1530;
 const roadWidth = 26;
 const damWallZ = -1450;
-const MAX_DISPLAY_SPEED_MPH = 700;
-const MAX_DRIVE_SPEED = MAX_DISPLAY_SPEED_MPH / 2.25;
+const MAX_DISPLAY_SPEED_MPH = 5000;
+const MAX_CAR_SPEED_MPH = 5000;
+const MAX_FLIGHT_SPEED_MPH = 1500;
+const MAX_REGULAR_ROAD_SPEED_MPH = 700;
+const SPEED_RUN_MAX_DAY_RATE = 600;
+const MAX_CAR_SPEED = MAX_CAR_SPEED_MPH / 2.25;
+const MAX_DRIVE_SPEED = MAX_CAR_SPEED;
+const MAX_FLIGHT_SPEED = MAX_FLIGHT_SPEED_MPH / 2.25;
 const GEARS = 10;
 const MPH_PER_GEAR = MAX_DISPLAY_SPEED_MPH / GEARS;
 const SHOCKWAVE_START_MPH = 250;
+const HIGHWAY_START_X = worldHalfWidth - 80;
+const HIGHWAY_CENTER_Z = -50;
+const HIGHWAY_HEADING_YAW = -Math.PI / 2;
+const HIGHWAY_WIDTH = 64;
+const HIGHWAY_SEGMENT_LENGTH = 5000;
+const HIGHWAY_SEGMENT_COUNT = 24;
+const HIGHWAY_RAMP_END_X = HIGHWAY_START_X + HIGHWAY_SEGMENT_LENGTH;
+const HIGHWAY_CRUISE_HEIGHT = 96;
+const HIGHWAY_RAMP_SLOPE =
+  HIGHWAY_CRUISE_HEIGHT / (HIGHWAY_RAMP_END_X - HIGHWAY_START_X);
+const HIGHWAY_REBASE_THRESHOLD = 100000;
+const HIGHWAY_REBASE_DISTANCE = 80000;
+const HIGHWAY_LANE_LIMIT = HIGHWAY_WIDTH / 2 - 5;
+const SPEED_RUN_APPROACH_SPEED = 180;
+const SPEED_RUN_CRASH_TIME = 40;
 const obstacles = [];
 const streetlightFixtures = [];
 const bridgeAccentLights = [];
@@ -474,6 +496,16 @@ const pedestrians = [];
 const beachWaves = [];
 const boostTrails = [];
 const boostTrailGeometry = new THREE.BoxGeometry(0.58, 0.12, 1);
+let boostFireParticles = [];
+const boostFireGeometry = new THREE.ConeGeometry(0.22, 1, 10);
+const boostFireOrientation = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(1, 0, 0),
+  Math.PI / 2,
+);
+const boostExhaustPosition = new THREE.Vector3();
+const boostExhaustDirection = new THREE.Vector3();
+const boostExhaustSide = new THREE.Vector3();
+const boostExhaustVelocity = new THREE.Vector3();
 const shockwaveGeometry = new THREE.RingGeometry(0.94, 1, 48);
 const shockwaves = Array.from({ length: 5 }, () => {
   const material = new THREE.MeshBasicMaterial({
@@ -589,6 +621,74 @@ function box(parent, width, height, depth, material, position, options = {}) {
   mesh.receiveShadow = options.receiveShadow ?? false;
   parent.add(mesh);
   return mesh;
+}
+
+function createGaugeCluster() {
+  const gaugeCanvas = document.createElement("canvas");
+  gaugeCanvas.width = 512;
+  gaugeCanvas.height = 192;
+  const context = gaugeCanvas.getContext("2d");
+  if (!context) throw new Error("Could not create the dashboard gauges.");
+
+  context.fillStyle = "#10171b";
+  context.fillRect(0, 0, gaugeCanvas.width, gaugeCanvas.height);
+  for (const centerX of [112, 256, 400]) {
+    const radius = centerX === 256 ? 66 : 72;
+    context.beginPath();
+    context.arc(centerX, 96, radius, 0, Math.PI * 2);
+    context.fillStyle = "#080d11";
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = "#66747b";
+    context.stroke();
+    for (let tick = 0; tick <= 10; tick += 1) {
+      const angle = Math.PI * 0.78 + (Math.PI * 1.44 * tick) / 10;
+      const inner = radius - 14;
+      const outer = radius - 5;
+      context.beginPath();
+      context.moveTo(
+        centerX + Math.cos(angle) * inner,
+        96 + Math.sin(angle) * inner,
+      );
+      context.lineTo(
+        centerX + Math.cos(angle) * outer,
+        96 + Math.sin(angle) * outer,
+      );
+      context.strokeStyle = tick > 8 ? "#ff5864" : "#c4d2d7";
+      context.lineWidth = tick % 2 === 0 ? 3 : 1.5;
+      context.stroke();
+    }
+    const needleAngle = centerX === 256 ? -Math.PI * 0.2 : -Math.PI * 0.46;
+    context.beginPath();
+    context.moveTo(centerX, 96);
+    context.lineTo(
+      centerX + Math.cos(needleAngle) * (radius - 22),
+      96 + Math.sin(needleAngle) * (radius - 22),
+    );
+    context.strokeStyle = "#ff4357";
+    context.lineWidth = 3;
+    context.stroke();
+    context.beginPath();
+    context.arc(centerX, 96, 7, 0, Math.PI * 2);
+    context.fillStyle = "#dce4e6";
+    context.fill();
+  }
+  context.font = "700 20px Arial, sans-serif";
+  context.textAlign = "center";
+  context.fillStyle = "#a9f6f1";
+  context.fillText("km/h", 256, 110);
+  context.font = "700 13px Arial, sans-serif";
+  context.fillStyle = "#bac6cb";
+  context.fillText("RPM", 112, 164);
+  context.fillText("SPEED", 400, 164);
+
+  const texture = new THREE.CanvasTexture(gaugeCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return new THREE.MeshBasicMaterial({
+    map: texture,
+    toneMapped: false,
+  });
 }
 
 function addGround(width, depth, material, x, z, y = -0.08) {
@@ -1877,6 +1977,415 @@ function addApproachBarriers(route, damZ) {
   }
 }
 
+function highwayHeightAt(x) {
+  return x < HIGHWAY_RAMP_END_X
+    ? Math.max(0, x - HIGHWAY_START_X) * HIGHWAY_RAMP_SLOPE
+    : HIGHWAY_CRUISE_HEIGHT;
+}
+
+function repeatBoxUV(geometry, width, height, depth, tileSize) {
+  const uv = geometry.attributes.uv;
+  for (let face = 0; face < 6; face += 1) {
+    const scaleU = (face < 2 ? depth : width) / tileSize;
+    const scaleV = (face < 2 ? height : face < 4 ? depth : height) / tileSize;
+    for (let vertex = face * 4; vertex < face * 4 + 4; vertex += 1) {
+      uv.setXY(
+        vertex,
+        uv.getX(vertex) * scaleU,
+        uv.getY(vertex) * scaleV,
+      );
+    }
+  }
+  uv.needsUpdate = true;
+}
+
+function createHighwaySign() {
+  const signGroup = new THREE.Group();
+  const signX = HIGHWAY_START_X + 40;
+  const signZ = HIGHWAY_CENTER_Z + HIGHWAY_WIDTH / 2 + 12;
+  const deckHeight = highwayHeightAt(signX);
+  const postHeight = 8;
+
+  for (const offset of [-8, 8]) {
+    box(
+      signGroup,
+      0.7,
+      postHeight,
+      0.7,
+      materials.bridgeSteel,
+      [offset, postHeight / 2, 0],
+      { castShadow: true },
+    );
+    box(
+      signGroup,
+      1.4,
+      0.45,
+      1.4,
+      materials.concrete,
+      [offset, 0.22, 0],
+    );
+  }
+
+  const signCanvas = document.createElement("canvas");
+  signCanvas.width = 768;
+  signCanvas.height = 256;
+  const context = signCanvas.getContext("2d");
+  if (!context) throw new Error("Could not create the highway speed sign.");
+  context.fillStyle = "#102a31";
+  context.fillRect(0, 0, signCanvas.width, signCanvas.height);
+  context.strokeStyle = "#56e9e9";
+  context.lineWidth = 12;
+  context.strokeRect(12, 12, signCanvas.width - 24, signCanvas.height - 24);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#fff4db";
+  context.font = "700 62px Arial, sans-serif";
+  context.fillText("REACH", signCanvas.width / 2, 82);
+  context.fillStyle = "#ffb56b";
+  context.font = "700 88px Arial, sans-serif";
+  context.fillText("5000 MPH", signCanvas.width / 2, 174);
+
+  const texture = new THREE.CanvasTexture(signCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(19, 6.3),
+    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }),
+  );
+  face.position.set(0, 8, 0.42);
+  signGroup.add(face);
+  signGroup.position.set(signX, deckHeight, signZ);
+  signGroup.rotation.y = HIGHWAY_HEADING_YAW;
+  scene.add(signGroup);
+}
+
+function addHighwayScenery(segment, index, trunkGeometry, canopyGeometry) {
+  for (const side of [-1, 1]) {
+    for (let buildingIndex = 0; buildingIndex < 3; buildingIndex += 1) {
+      const localZ =
+        -HIGHWAY_SEGMENT_LENGTH / 2 +
+        750 +
+        buildingIndex * 1550 +
+        (index % 2) * 170;
+      const width = 28 + ((index + buildingIndex) % 3) * 7;
+      const depth = 44;
+      const height = 22 + ((index * 3 + buildingIndex) % 5) * 9;
+      const buildingX = side * (145 + (buildingIndex % 2) * 24);
+      const building = new THREE.Group();
+      building.position.set(buildingX, 0, localZ);
+      box(
+        building,
+        width + 1,
+        0.35,
+        depth + 1,
+        materials.concrete,
+        [0, 0.18, 0],
+      );
+      box(
+        building,
+        width,
+        height,
+        depth,
+        materials.building[(index + buildingIndex) % materials.building.length],
+        [0, height / 2 + 0.35, 0],
+      );
+      box(
+        building,
+        width + 4,
+        1.2,
+        depth + 4,
+        materials.roof[(index + buildingIndex) % materials.roof.length],
+        [0, height + 0.85, 0],
+      );
+      box(
+        building,
+        width - 7,
+        height * 0.12,
+        0.16,
+        materials.glass,
+        [0, height * 0.66, depth / 2 + 0.08],
+      );
+      box(
+        building,
+        0.16,
+        height * 0.12,
+        depth - 8,
+        materials.glass,
+        [side * (width / 2 + 0.08), height * 0.66, 0],
+      );
+      segment.add(building);
+    }
+
+    const treeCount = 8;
+    const trunks = new THREE.InstancedMesh(
+      trunkGeometry,
+      materials.palmTrunk,
+      treeCount,
+    );
+    const canopies = new THREE.InstancedMesh(
+      canopyGeometry,
+      materials.palmLeaf,
+      treeCount,
+    );
+    const shrubs = new THREE.InstancedMesh(
+      canopyGeometry,
+      materials.palmLeaf,
+      treeCount,
+    );
+    const transform = new THREE.Object3D();
+    for (let treeIndex = 0; treeIndex < treeCount; treeIndex += 1) {
+      const localZ =
+        -HIGHWAY_SEGMENT_LENGTH / 2 +
+        300 +
+        treeIndex * 620 +
+        (index % 2) * 220;
+      transform.position.set(side * (58 + (treeIndex % 2) * 35), 4, localZ);
+      transform.scale.set(1, 1, 1);
+      transform.updateMatrix();
+      trunks.setMatrixAt(treeIndex, transform.matrix);
+
+      transform.position.y = 10;
+      transform.scale.setScalar(1 + (treeIndex % 3) * 0.16);
+      transform.updateMatrix();
+      canopies.setMatrixAt(treeIndex, transform.matrix);
+
+      transform.position.set(side * 102, 2.5, localZ + 95);
+      transform.scale.set(1.7, 0.55, 1.35);
+      transform.updateMatrix();
+      shrubs.setMatrixAt(treeIndex, transform.matrix);
+    }
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    shrubs.instanceMatrix.needsUpdate = true;
+    segment.add(trunks, canopies, shrubs);
+  }
+}
+
+function createInfiniteHighway() {
+  const segments = [];
+  const markGeometry = new THREE.BoxGeometry(0.24, 0.055, 15);
+  const markMaterial = materials.line;
+  const treeTrunkGeometry = new THREE.CylinderGeometry(0.45, 0.68, 8, 7);
+  const treeCanopyGeometry = new THREE.ConeGeometry(4.5, 9, 8);
+  createHighwaySign();
+
+  for (let index = 0; index < HIGHWAY_SEGMENT_COUNT; index += 1) {
+    const group = new THREE.Group();
+    const initialX =
+      HIGHWAY_START_X +
+      HIGHWAY_SEGMENT_LENGTH / 2 +
+      index * HIGHWAY_SEGMENT_LENGTH;
+
+    const groundGeometry = new THREE.PlaneGeometry(
+      420,
+      HIGHWAY_SEGMENT_LENGTH,
+    );
+    const grassTileSize = materials.grass.userData.tileSize;
+    const groundUv = groundGeometry.attributes.uv;
+    for (let vertex = 0; vertex < groundUv.count; vertex += 1) {
+      groundUv.setXY(
+        vertex,
+        groundUv.getX(vertex) * 420 / grassTileSize,
+        groundUv.getY(vertex) * HIGHWAY_SEGMENT_LENGTH / grassTileSize,
+      );
+    }
+    groundUv.needsUpdate = true;
+    const ground = new THREE.Mesh(groundGeometry, materials.grass);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.18;
+    ground.receiveShadow = true;
+    group.add(ground);
+
+    const roadGeometry = new THREE.BoxGeometry(
+      HIGHWAY_WIDTH,
+      0.28,
+      HIGHWAY_SEGMENT_LENGTH,
+    );
+    repeatBoxUV(
+      roadGeometry,
+      HIGHWAY_WIDTH,
+      0.28,
+      HIGHWAY_SEGMENT_LENGTH,
+      materials.asphalt.userData.tileSize,
+    );
+    const road = new THREE.Mesh(roadGeometry, materials.asphalt);
+    road.position.set(0, 0.08, 0);
+    road.receiveShadow = true;
+    group.add(road);
+    const barrierPosts = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.45, 1.65, 0.6),
+      materials.bridgeSteel,
+      100,
+    );
+    const postTransform = new THREE.Object3D();
+    let postIndex = 0;
+    for (const side of [-1, 1]) {
+      box(
+        group,
+        0.42,
+        0.05,
+        HIGHWAY_SEGMENT_LENGTH,
+        materials.roadEdge,
+        [side * 30.7, 0.25, 0],
+      );
+      const barrierGeometry = new THREE.BoxGeometry(
+        0.6,
+        1.15,
+        HIGHWAY_SEGMENT_LENGTH,
+      );
+      repeatBoxUV(
+        barrierGeometry,
+        0.6,
+        1.15,
+        HIGHWAY_SEGMENT_LENGTH,
+        materials.concrete.userData.tileSize,
+      );
+      const barrier = new THREE.Mesh(barrierGeometry, materials.concrete);
+      barrier.position.set(side * 33.2, 0.72, 0);
+      barrier.castShadow = true;
+      group.add(barrier);
+      for (let post = 0; post < 50; post += 1) {
+        postTransform.position.set(
+          side * 33.2,
+          0.82,
+          -HIGHWAY_SEGMENT_LENGTH / 2 + 50 + post * 100,
+        );
+        postTransform.updateMatrix();
+        barrierPosts.setMatrixAt(postIndex, postTransform.matrix);
+        postIndex += 1;
+      }
+    }
+    barrierPosts.instanceMatrix.needsUpdate = true;
+    group.add(barrierPosts);
+
+    const laneMarks = new THREE.InstancedMesh(
+      markGeometry,
+      markMaterial,
+      1000,
+    );
+    const markTransform = new THREE.Object3D();
+    let markIndex = 0;
+    for (const laneX of [-22, -8, 8, 22]) {
+      for (let dash = 0; dash < 250; dash += 1) {
+        markTransform.position.set(
+          laneX,
+          0.245,
+          -2490 + dash * 20,
+        );
+        markTransform.updateMatrix();
+        laneMarks.setMatrixAt(markIndex, markTransform.matrix);
+        markIndex += 1;
+      }
+    }
+    laneMarks.instanceMatrix.needsUpdate = true;
+    group.add(laneMarks);
+    addHighwayScenery(
+      group,
+      index,
+      treeTrunkGeometry,
+      treeCanopyGeometry,
+    );
+
+    for (const lineX of [-0.5, 0.5]) {
+      box(
+        group,
+        0.18,
+        0.045,
+        HIGHWAY_SEGMENT_LENGTH,
+        materials.roadEdge,
+        [lineX, 0.245, 0],
+      );
+    }
+    const rampAngle = Math.atan(HIGHWAY_RAMP_SLOPE);
+    group.scale.z =
+      initialX < HIGHWAY_RAMP_END_X ? 1 / Math.cos(rampAngle) : 1;
+    group.position.set(
+      initialX,
+      highwayHeightAt(initialX),
+      HIGHWAY_CENTER_Z,
+    );
+    group.rotation.set(
+      initialX < HIGHWAY_RAMP_END_X ? rampAngle : 0,
+      HIGHWAY_HEADING_YAW,
+      0,
+    );
+    scene.add(group);
+    segments.push(group);
+  }
+  return segments;
+}
+
+function updateInfiniteHighway() {
+  const alignedWithHighway =
+    Math.abs(car.position.z - HIGHWAY_CENTER_Z) < HIGHWAY_WIDTH / 2 - 3;
+  const enteredForward =
+    car.position.x >= HIGHWAY_START_X &&
+    state.speed >= 0;
+  const active = alignedWithHighway &&
+    (state.highwayMode ? car.position.x >= HIGHWAY_START_X : enteredForward);
+
+  if (!active) {
+    state.highwayMode = false;
+    return false;
+  }
+
+  if (!state.highwayMode) {
+    showMessage("Infinite speedway — hold W and boost to reach 5,000 MPH.");
+    state.yaw = HIGHWAY_HEADING_YAW;
+    state.lateralSpeed = 0;
+  }
+  state.highwayMode = true;
+
+  let farthestAheadX = Math.max(
+    ...highwaySegments.map((segment) => segment.position.x),
+  );
+  for (const segment of highwaySegments) {
+    if (segment.position.x < car.position.x - HIGHWAY_SEGMENT_LENGTH) {
+      segment.position.x = farthestAheadX + HIGHWAY_SEGMENT_LENGTH;
+      farthestAheadX = segment.position.x;
+    }
+    segment.position.y = highwayHeightAt(segment.position.x);
+    segment.position.z = HIGHWAY_CENTER_Z;
+    segment.rotation.set(
+      segment.position.x < HIGHWAY_RAMP_END_X
+        ? Math.atan(HIGHWAY_RAMP_SLOPE)
+        : 0,
+      HIGHWAY_HEADING_YAW,
+      0,
+    );
+    segment.scale.z =
+      segment.position.x < HIGHWAY_RAMP_END_X
+        ? 1 / Math.cos(Math.atan(HIGHWAY_RAMP_SLOPE))
+        : 1;
+  }
+
+  if (car.position.x > HIGHWAY_REBASE_THRESHOLD) {
+    car.position.x -= HIGHWAY_REBASE_DISTANCE;
+    highwayRebaseOffset = -HIGHWAY_REBASE_DISTANCE;
+    camera.position.x -= HIGHWAY_REBASE_DISTANCE;
+    for (const segment of highwaySegments) {
+      segment.position.x -= HIGHWAY_REBASE_DISTANCE;
+    }
+    for (const trail of boostTrails) {
+      if (trail.mesh.visible) trail.mesh.position.x -= HIGHWAY_REBASE_DISTANCE;
+    }
+    for (const particle of smokeParticles) {
+      if (particle.mesh.visible)
+        particle.mesh.position.x -= HIGHWAY_REBASE_DISTANCE;
+    }
+    for (const particle of boostFireParticles) {
+      if (!particle.flame.visible) continue;
+      particle.flame.position.x -= HIGHWAY_REBASE_DISTANCE;
+      particle.core.position.x -= HIGHWAY_REBASE_DISTANCE;
+    }
+    for (const shockwave of shockwaves) {
+      if (shockwave.mesh.visible)
+        shockwave.mesh.position.x -= HIGHWAY_REBASE_DISTANCE;
+    }
+  }
+  return true;
+}
+
 function buildWorld() {
   const route = createRoute();
   const routeLength = route.getLength();
@@ -2138,7 +2647,7 @@ function buildWorld() {
     { x: 0, z: northBoundary, halfWidth: worldHalfWidth, halfDepth: 3 },
     { x: 0, z: southBoundary, halfWidth: worldHalfWidth, halfDepth: 3 },
   );
-  return { route, boostPads };
+  return { route, boostPads, highwaySegments: createInfiniteHighway() };
 }
 
 function addPalm(x, z) {
@@ -2197,6 +2706,10 @@ function createCar() {
   const car = new THREE.Group();
   const shell = new THREE.Group();
   car.add(shell);
+  const airplane = new THREE.Group();
+  airplane.visible = false;
+  airplane.scale.setScalar(0.001);
+  car.add(airplane);
 
   const paint = new THREE.MeshPhysicalMaterial({
     color: "#c9272d",
@@ -2234,7 +2747,278 @@ function createCar() {
     emissive: "#dc1019",
     emissiveIntensity: 1.2,
   });
+  const aircraftMetal = new THREE.MeshStandardMaterial({
+    color: "#aebac2",
+    metalness: 0.74,
+    roughness: 0.25,
+  });
+  const aircraftDark = new THREE.MeshStandardMaterial({
+    color: "#242a30",
+    metalness: 0.38,
+    roughness: 0.4,
+  });
+  const aircraftGlass = new THREE.MeshPhysicalMaterial({
+    color: "#58c5dd",
+    metalness: 0.28,
+    roughness: 0.14,
+    transparent: true,
+    opacity: 0.85,
+    clearcoat: 1,
+  });
+  const jetNozzleMaterial = new THREE.MeshStandardMaterial({
+    color: "#252a30",
+    metalness: 0.82,
+    roughness: 0.28,
+  });
+  const jetRimMaterial = new THREE.MeshStandardMaterial({
+    color: "#d3d9dc",
+    metalness: 0.9,
+    roughness: 0.18,
+  });
+  const jetFlameMaterial = new THREE.MeshBasicMaterial({
+    color: "#ff5a16",
+    transparent: true,
+    opacity: 0.82,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const jetCoreMaterial = new THREE.MeshBasicMaterial({
+    color: "#fff3b0",
+    transparent: true,
+    opacity: 0.94,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const jetFlames = [];
+  const wingtipStreaks = [];
 
+  const fuselage = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.52, 6.7, 24),
+    paint,
+  );
+  fuselage.rotation.x = Math.PI / 2;
+  fuselage.position.set(0, 0.92, 0.05);
+  fuselage.castShadow = true;
+  airplane.add(fuselage);
+  const nose = new THREE.Mesh(
+    new THREE.ConeGeometry(0.43, 1.35, 24),
+    paint,
+  );
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.set(0, 0.92, -3.72);
+  nose.castShadow = true;
+  airplane.add(nose);
+  const tailCone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.31, 0.88, 20),
+    aircraftMetal,
+  );
+  tailCone.rotation.x = Math.PI / 2;
+  tailCone.position.set(0, 0.92, 3.64);
+  airplane.add(tailCone);
+
+  const mainWingShape = new THREE.Shape();
+  mainWingShape.moveTo(-0.62, 1.7);
+  mainWingShape.lineTo(-0.82, -0.95);
+  mainWingShape.lineTo(-5.12, -0.36);
+  mainWingShape.lineTo(-5.72, 0.18);
+  mainWingShape.lineTo(-1.02, 1.46);
+  mainWingShape.lineTo(-0.72, 1.76);
+  mainWingShape.lineTo(0.72, 1.76);
+  mainWingShape.lineTo(1.02, 1.46);
+  mainWingShape.lineTo(5.72, 0.18);
+  mainWingShape.lineTo(5.12, -0.36);
+  mainWingShape.lineTo(0.82, -0.95);
+  mainWingShape.lineTo(0.62, 1.7);
+  mainWingShape.closePath();
+  const wingGeometry = new THREE.ExtrudeGeometry(mainWingShape, {
+    depth: 0.13,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: 0.035,
+    bevelThickness: 0.025,
+  });
+  const wings = new THREE.Mesh(wingGeometry, paint);
+  wings.rotation.x = -Math.PI / 2;
+  wings.position.y = 0.92;
+  wings.castShadow = true;
+  airplane.add(wings);
+
+  const streakGeometry = new THREE.BufferGeometry();
+  streakGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([
+      -0.035, 0, 0, 0.035, 0, 0,
+      -0.095, 0, 0.18, 0.095, 0, 0.18,
+      -0.07, 0, 0.68, 0.07, 0, 0.68,
+      0, 0, 1,
+    ], 3),
+  );
+  streakGeometry.setIndex([
+    0, 1, 2, 1, 3, 2,
+    2, 3, 4, 3, 5, 4,
+    4, 5, 6,
+  ]);
+  streakGeometry.computeVertexNormals();
+  for (const side of [-1, 1]) {
+    const glow = new THREE.Mesh(
+      streakGeometry,
+      new THREE.MeshBasicMaterial({
+        color: "#a9f5ff",
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    glow.position.set(side * 5.55, 1.02, 0.18);
+    glow.visible = false;
+    airplane.add(glow);
+
+    const core = new THREE.Mesh(
+      streakGeometry,
+      new THREE.MeshBasicMaterial({
+        color: "#f5fdff",
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    core.position.set(side * 5.55, 1.035, 0.18);
+    core.scale.x = 0.32;
+    core.visible = false;
+    airplane.add(core);
+    wingtipStreaks.push({ glow, core });
+  }
+
+  const tailWingShape = new THREE.Shape();
+  tailWingShape.moveTo(-0.28, 0.72);
+  tailWingShape.lineTo(-0.42, -0.62);
+  tailWingShape.lineTo(-2.15, -0.14);
+  tailWingShape.lineTo(-2.32, 0.24);
+  tailWingShape.lineTo(-0.42, 0.77);
+  tailWingShape.lineTo(0.42, 0.77);
+  tailWingShape.lineTo(2.32, 0.24);
+  tailWingShape.lineTo(2.15, -0.14);
+  tailWingShape.lineTo(0.42, -0.62);
+  tailWingShape.lineTo(0.28, 0.72);
+  tailWingShape.closePath();
+  const tailWing = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(tailWingShape, {
+      depth: 0.1,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.025,
+      bevelThickness: 0.02,
+    }),
+    aircraftMetal,
+  );
+  tailWing.rotation.x = -Math.PI / 2;
+  tailWing.position.set(0, 0.95, 2.75);
+  tailWing.castShadow = true;
+  airplane.add(tailWing);
+  box(airplane, 0.15, 0.92, 1.6, paint, [0, 1.35, 2.65], {
+    castShadow: true,
+  });
+  box(airplane, 0.2, 0.16, 1.35, aircraftMetal, [0, 1.86, 2.62]);
+
+  const cockpit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.57, 20, 12),
+    aircraftGlass,
+  );
+  cockpit.scale.set(0.72, 0.68, 2.05);
+  cockpit.position.set(0, 1.33, -0.85);
+  cockpit.castShadow = true;
+  airplane.add(cockpit);
+  for (const side of [-1, 1]) {
+    const engine = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.37, 0.48, 2.4, 24),
+      aircraftMetal,
+    );
+    engine.rotation.x = Math.PI / 2;
+    engine.position.set(side * 2.25, 0.66, 0.12);
+    airplane.add(engine);
+    const engineIntake = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.25, 0.06, 18),
+      aircraftDark,
+    );
+    engineIntake.rotation.x = Math.PI / 2;
+    engineIntake.position.set(side * 2.25, 0.66, -1.02);
+    airplane.add(engineIntake);
+    const nozzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.39, 0.5, 24, 1, true),
+      jetNozzleMaterial,
+    );
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.set(side * 2.25, 0.66, 1.48);
+    airplane.add(nozzle);
+    const nozzleRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.365, 0.055, 10, 28),
+      jetRimMaterial,
+    );
+    nozzleRim.position.set(side * 2.25, 0.66, 1.74);
+    airplane.add(nozzleRim);
+    const jetFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.34, 1.7, 18),
+      jetFlameMaterial.clone(),
+    );
+    jetFlame.rotation.x = Math.PI / 2;
+    jetFlame.position.set(side * 2.25, 0.66, 2.55);
+    airplane.add(jetFlame);
+    const jetCore = new THREE.Mesh(
+      new THREE.ConeGeometry(0.19, 1.25, 14),
+      jetCoreMaterial.clone(),
+    );
+    jetCore.rotation.x = Math.PI / 2;
+    jetCore.position.set(side * 2.25, 0.66, 2.38);
+    airplane.add(jetCore);
+    const jetGlow = new THREE.PointLight("#ff642b", 2.5, 16, 2);
+    jetGlow.position.set(side * 2.25, 0.66, 2.35);
+    airplane.add(jetGlow);
+    jetFlames.push({ flame: jetFlame, core: jetCore, glow: jetGlow, side });
+
+    const landingGearStrut = box(
+      airplane,
+      0.08,
+      0.67,
+      0.08,
+      aircraftMetal,
+      [side * 2.25, 0.55, 0.55],
+    );
+    landingGearStrut.rotation.z = side * -0.18;
+    const landingWheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.23, 0.23, 0.14, 16),
+      materials.rubber,
+    );
+    landingWheel.rotation.z = Math.PI / 2;
+    landingWheel.position.set(side * 2.25, 0.24, 0.55);
+    airplane.add(landingWheel);
+
+    const navLight = new THREE.PointLight(
+      side < 0 ? "#ff334d" : "#51edb0",
+      2.2,
+      9,
+      2,
+    );
+    navLight.position.set(side * 5.4, 0.95, 0.25);
+    airplane.add(navLight);
+  }
+  box(airplane, 0.08, 0.55, 0.08, aircraftMetal, [0, 0.48, -2.7]);
+  const noseWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.17, 0.12, 16),
+    materials.rubber,
+  );
+  noseWheel.rotation.z = Math.PI / 2;
+  noseWheel.position.set(0, 0.19, -2.7);
+  airplane.add(noseWheel);
   const bodyWidth = 1.88;
   const sideProfile = new THREE.Shape();
   sideProfile.moveTo(2.5, 0.52);
@@ -2273,6 +3057,48 @@ function createCar() {
   box(shell, 1.68, 0.09, 0.25, trim, [0, 0.55, 0], { castShadow: true });
   box(shell, 1.42, 0.09, 2.7, metal, [0, 0.47, 0]);
   box(shell, 1.04, 0.2, 1.72, trim, [0, 1.03, -0.02]);
+  box(shell, 1.92, 0.2, 0.46, trim, [0, 1.02, -1.02]);
+  box(shell, 1.94, 0.055, 0.42, metal, [0, 1.12, -1.03]);
+  box(shell, 0.82, 0.3, 0.37, trim, [-0.4, 1.28, -1.02]);
+  const gaugeFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.78, 0.29),
+    createGaugeCluster(),
+  );
+  gaugeFace.position.set(-0.4, 1.29, -0.825);
+  shell.add(gaugeFace);
+  box(shell, 0.58, 0.4, 0.34, trim, [0.42, 1.31, -1.03]);
+  box(shell, 0.48, 0.25, 0.02, materials.glass, [0.42, 1.33, -0.852]);
+  for (const ventX of [-0.83, -0.02, 0.76]) {
+    for (let vent = 0; vent < 3; vent += 1) {
+      box(
+        shell,
+        0.18,
+        0.018,
+        0.02,
+        metal,
+        [ventX, 1.12 + vent * 0.035, -0.79],
+      );
+    }
+  }
+  box(shell, 0.8, 0.58, 0.36, trim, [0.42, 0.83, -0.96]);
+  box(shell, 0.62, 0.25, 0.025, materials.glass, [0.42, 0.93, -0.77]);
+  for (let dial = 0; dial < 3; dial += 1) {
+    const control = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16),
+      metal,
+    );
+    control.rotation.x = Math.PI / 2;
+    control.position.set(0.18 + dial * 0.24, 0.64, -0.76);
+    shell.add(control);
+  }
+  box(shell, 0.2, 0.13, 0.76, materials.door, [0.38, 0.63, -0.18]);
+  box(shell, 0.12, 0.5, 0.12, metal, [0.38, 0.85, -0.34]);
+  box(shell, 0.3, 0.07, 0.08, materials.rubber, [0.38, 1.08, -0.45]);
+  for (const side of [-1, 1]) {
+    box(shell, 0.16, 0.48, 1.5, trim, [side * 0.84, 0.91, 0.42]);
+    box(shell, 0.18, 0.06, 0.42, metal, [side * 0.83, 1.08, 0.18]);
+    box(shell, 0.2, 0.04, 0.5, materials.door, [side * 0.82, 0.72, 0.52]);
+  }
   for (const side of [-1, 1]) {
     box(shell, 0.58, 0.16, 0.62, materials.rubber, [
       side * 0.42,
@@ -2290,14 +3116,63 @@ function createCar() {
       0.19,
     ]);
   }
+  box(shell, 1.62, 0.075, 1.4, trim, [0, 1.83, 0.12]);
+  box(shell, 1.58, 0.06, 0.11, metal, [0, 1.78, -0.64]);
+  for (const side of [-1, 1]) {
+    const pillar = box(
+      shell,
+      0.075,
+      0.76,
+      0.085,
+      trim,
+      [side * 0.75, 1.42, -0.71],
+    );
+    pillar.rotation.z = side * 0.18;
+    box(shell, 0.48, 0.055, 0.15, trim, [side * 0.49, 1.73, 0.7]);
+  }
+  box(shell, 0.4, 0.055, 0.09, metal, [0, 1.73, -0.47]);
+  box(shell, 0.34, 0.12, 0.07, materials.carGlass, [0, 1.69, -0.43]);
   box(shell, 1.28, 0.13, 0.28, trim, [0, 1.18, -0.96]);
   const steeringWheel = new THREE.Mesh(
-    new THREE.TorusGeometry(0.19, 0.025, 8, 24),
+    new THREE.TorusGeometry(0.31, 0.035, 10, 32),
     metal,
   );
-  steeringWheel.position.set(-0.4, 1.23, -0.76);
-  steeringWheel.rotation.x = Math.PI / 2.7;
+  steeringWheel.position.set(-0.4, 1.01, -0.72);
   shell.add(steeringWheel);
+  box(shell, 0.075, 0.26, 0.045, metal, [-0.4, 0.89, -0.72]);
+  const wheelHub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.075, 0.075, 0.09, 16),
+    trim,
+  );
+  wheelHub.rotation.x = Math.PI / 2;
+  wheelHub.position.set(-0.4, 1.01, -0.72);
+  shell.add(wheelHub);
+  box(
+    shell,
+    0.055,
+    0.22,
+    0.04,
+    metal,
+    [-0.4, 0.87, -0.72],
+  );
+  const leftSpoke = box(
+    shell,
+    0.22,
+    0.045,
+    0.04,
+    metal,
+    [-0.49, 1.07, -0.72],
+  );
+  leftSpoke.rotation.z = -0.35;
+  const rightSpoke = box(
+    shell,
+    0.22,
+    0.045,
+    0.04,
+    metal,
+    [-0.31, 1.07, -0.72],
+  );
+  rightSpoke.rotation.z = 0.35;
 
   const windshield = box(shell, 1.55, 0.08, 0.61, glass, [0, 1.22, -0.89]);
   windshield.rotation.x = -0.52;
@@ -2536,6 +3411,45 @@ function createCar() {
       addLightGlare(car, "#dcecff", [side * 0.65, 0.67, -2.57], 3.4),
     );
 
+    const aircraftHeadlamp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, 0.025, 20),
+      headlamp,
+    );
+    aircraftHeadlamp.rotation.x = Math.PI / 2;
+    aircraftHeadlamp.position.set(side * 0.2, 0.93, -4.25);
+    airplane.add(aircraftHeadlamp);
+    const aircraftBeam = new THREE.SpotLight(
+      "#d8eaff",
+      0,
+      125,
+      0.34,
+      0.55,
+      1.4,
+    );
+    aircraftBeam.position.set(side * 0.2, 0.93, -4.2);
+    const aircraftTarget = new THREE.Object3D();
+    aircraftTarget.position.set(side * 0.45, 0.4, -52);
+    airplane.add(aircraftBeam, aircraftTarget);
+    aircraftBeam.target = aircraftTarget;
+    headlightSources.push({ light: aircraftBeam, intensity: 95 });
+    const aircraftHeadlightGlow = new THREE.PointLight(
+      "#bcdcff",
+      0,
+      16,
+      2,
+    );
+    aircraftHeadlightGlow.position.copy(aircraftHeadlamp.position);
+    airplane.add(aircraftHeadlightGlow);
+    headlightSources.push({ light: aircraftHeadlightGlow, intensity: 12 });
+    headlightGlares.push(
+      addLightGlare(
+        airplane,
+        "#dcecff",
+        [side * 0.2, 0.93, -4.34],
+        2.8,
+      ),
+    );
+
     const tailGlow = new THREE.PointLight("#ff1426", 0, 9, 2);
     tailGlow.position.set(side * 0.55, 0.94, 2.48);
     car.add(tailGlow);
@@ -2547,6 +3461,26 @@ function createCar() {
       2.5,
     );
     tailGlare.material.opacity = 0.4;
+    const aircraftTailLamp = box(
+      airplane,
+      0.16,
+      0.12,
+      0.04,
+      tailLamp,
+      [side * 0.24, 0.94, 3.98],
+    );
+    aircraftTailLamp.castShadow = false;
+    const aircraftTailGlow = new THREE.PointLight("#ff1426", 0, 9, 2);
+    aircraftTailGlow.position.set(side * 0.24, 0.94, 4.02);
+    airplane.add(aircraftTailGlow);
+    taillightSources.push({ light: aircraftTailGlow, intensity: 7 });
+    const aircraftTailGlare = addLightGlare(
+      airplane,
+      "#ff2535",
+      [side * 0.24, 0.94, 4.1],
+      2,
+    );
+    aircraftTailGlare.material.opacity = 0.4;
   }
 
   car.traverse((object) => {
@@ -2562,6 +3496,9 @@ function createCar() {
   return {
     car,
     shell,
+    airplane,
+    jetFlames,
+    wingtipStreaks,
     wheels,
     exhaustEffects,
     headlightSources,
@@ -2572,7 +3509,7 @@ function createCar() {
   };
 }
 
-const { route, boostPads } = buildWorld();
+const { route, boostPads, highwaySegments } = buildWorld();
 const trackSamples = Array.from({ length: 1601 }, (_, index) => {
   const t = index / 1600;
   return {
@@ -2792,6 +3729,9 @@ createGrassDetails(route);
 const {
   car,
   shell,
+  airplane,
+  jetFlames,
+  wingtipStreaks,
   wheels,
   exhaustEffects,
   headlightSources,
@@ -2840,7 +3780,7 @@ for (let index = 0; index < 48; index += 1) {
   });
 }
 const smokeGeometry = new THREE.SphereGeometry(0.55, 7, 6);
-const smokeParticles = Array.from({ length: 48 }, () => {
+const smokeParticles = Array.from({ length: 128 }, () => {
   const material = new THREE.MeshBasicMaterial({
     color: "#d1d6d5",
     transparent: true,
@@ -2851,6 +3791,36 @@ const smokeParticles = Array.from({ length: 48 }, () => {
   mesh.visible = false;
   scene.add(mesh);
   return { mesh, material, age: 0, lifetime: 1, velocity: new THREE.Vector3() };
+});
+boostFireParticles = Array.from({ length: 128 }, () => {
+  const flameMaterial = new THREE.MeshBasicMaterial({
+    color: "#ff5a16",
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const coreMaterial = new THREE.MeshBasicMaterial({
+    color: "#fff2a1",
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const flame = new THREE.Mesh(boostFireGeometry, flameMaterial);
+  const core = new THREE.Mesh(boostFireGeometry, coreMaterial);
+  flame.visible = false;
+  core.visible = false;
+  scene.add(flame, core);
+  return {
+    flame,
+    core,
+    age: 0,
+    lifetime: 0.32,
+    velocity: new THREE.Vector3(),
+  };
 });
 
 scene.traverse((object) => {
@@ -2869,6 +3839,21 @@ scene.traverse((object) => {
 
 const state = {
   speed: 0,
+  highwayMode: false,
+  speedRunActive: false,
+  speedRunComplete: false,
+  speedRunElapsed: 0,
+  speedRunLaneZ: HIGHWAY_CENTER_Z,
+  speedRunStartFov: 62,
+  boostFlameStrength: 0,
+  flightSpeed: 0,
+  flightMode: false,
+  flightLanding: false,
+  flightPitch: 0,
+  flightRoll: 0,
+  flightVerticalVelocity: 0,
+  flightTargetAltitude: 0,
+  flightBlend: 0,
   gear: 0,
   shiftTimer: 0,
   lastShockwaveGear: 0,
@@ -2908,13 +3893,138 @@ const state = {
   wasBoosting: false,
   wasDrifting: false,
 };
+const flightForward = new THREE.Vector3();
+const flightCameraTarget = new THREE.Vector3();
+const flightWorldUp = new THREE.Vector3(0, 1, 0);
+const speedRunCameraStartPosition = new THREE.Vector3();
+const speedRunCameraLocalPosition = new THREE.Vector3();
+const speedRunCameraStartRotation = new THREE.Quaternion();
+const speedRunCameraLocalRotation = new THREE.Quaternion();
+const speedRunCameraTargetPosition = new THREE.Vector3(-0.4, 1.58, 0.24);
+const speedRunCameraTargetRotation = new THREE.Quaternion();
+const speedRunCameraForward = new THREE.Vector3();
+const speedRunCameraFrontOffset = new THREE.Vector3(0, 7, 0);
+const boostRearDirection = new THREE.Vector3();
+const boostSideDirection = new THREE.Vector3();
 const keys = new Set();
 const touchControls = new Set();
 let messageTimeout;
 let smokeTimer = 0;
 let smokeIndex = 0;
+let boostFireIndex = 0;
 let boostTrailIndex = 0;
+let highwayRebaseOffset = 0;
 let audioSystem = null;
+const speedRunFade = document.createElement("div");
+speedRunFade.className = "speedrun-fade";
+document.querySelector(".game-frame").append(speedRunFade);
+
+function createCinematicCar(police, index) {
+  const vehicle = new THREE.Group();
+  const bodyMaterial = police
+    ? materials.parkedCar[1]
+    : materials.parkedCar[(index + 2) % materials.parkedCar.length];
+  box(vehicle, 2.2, 0.55, 4.6, bodyMaterial, [0, 0.72, 0], {
+    castShadow: true,
+  });
+  box(vehicle, 1.72, 0.62, 2.1, materials.carGlass, [0, 1.22, -0.12], {
+    castShadow: true,
+  });
+  box(vehicle, 2.28, 0.14, 0.32, materials.bridgeSteel, [0, 0.48, -2.28]);
+  box(vehicle, 2.28, 0.14, 0.32, materials.bridgeSteel, [0, 0.48, 2.28]);
+  const wheels = [];
+  for (const side of [-1, 1]) {
+    for (const axle of [-1, 1]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12),
+        materials.rubber,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(side * 1.06, 0.38, axle * 1.48);
+      vehicle.add(wheel);
+      wheels.push(wheel);
+    }
+  }
+  const redMaterial = new THREE.MeshBasicMaterial({
+    color: "#ff2438",
+    toneMapped: false,
+  });
+  const blueMaterial = new THREE.MeshBasicMaterial({
+    color: "#39cfff",
+    toneMapped: false,
+  });
+  const lightbar = new THREE.Mesh(
+    new THREE.BoxGeometry(1.42, 0.16, 0.28),
+    materials.damDetail,
+  );
+  lightbar.position.set(0, 1.62, -0.1);
+  vehicle.add(lightbar);
+  const redLight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.14, 0.24),
+    redMaterial,
+  );
+  redLight.position.set(-0.36, 1.72, -0.1);
+  vehicle.add(redLight);
+  const blueLight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.14, 0.24),
+    blueMaterial,
+  );
+  blueLight.position.set(0.36, 1.72, -0.1);
+  vehicle.add(blueLight);
+  vehicle.visible = false;
+  scene.add(vehicle);
+  return { vehicle, redLight, blueLight, wheels, police };
+}
+
+function createCinematicHelicopter() {
+  const helicopter = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 12, 8),
+    materials.bridgeSteel,
+  );
+  body.scale.set(1.2, 0.82, 2.8);
+  helicopter.add(body);
+  const cockpit = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 12, 8),
+    materials.carGlass,
+  );
+  cockpit.scale.set(1, 0.62, 1.15);
+  cockpit.position.set(0, 0.18, -1.7);
+  helicopter.add(cockpit);
+  box(helicopter, 0.24, 0.24, 6.8, materials.bridgeSteel, [0, 0, 4.3]);
+  box(helicopter, 2.4, 0.12, 0.2, materials.bridgeSteel, [0, 0, 7.5]);
+  box(helicopter, 0.12, 2.2, 0.2, materials.bridgeSteel, [0, 0, 7.5]);
+  const rotor = new THREE.Group();
+  rotor.position.y = 1.05;
+  for (const angle of [0, Math.PI / 2]) {
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.1, 17),
+      materials.damDetail,
+    );
+    blade.rotation.y = angle;
+    blade.position.y = 0.08;
+    rotor.add(blade);
+  }
+  helicopter.add(rotor);
+  const spotlight = new THREE.SpotLight("#fff5c8", 150, 100, 0.55, 0.4, 1.5);
+  spotlight.position.set(0, -0.2, -1);
+  spotlight.target.position.set(0, -28, -10);
+  helicopter.add(spotlight, spotlight.target);
+  helicopter.visible = false;
+  scene.add(helicopter);
+  return { helicopter, rotor };
+}
+
+const speedRunChaseCars = Array.from({ length: 5 }, (_, index) =>
+  createCinematicCar(true, index),
+);
+const speedRunTrafficCars = Array.from({ length: 3 }, (_, index) =>
+  createCinematicCar(false, index),
+);
+const speedRunRoadblockCars = Array.from({ length: 11 }, (_, index) =>
+  createCinematicCar(true, index + 5),
+);
+const speedRunHelicopter = createCinematicHelicopter();
 
 function createAudioSystem() {
   const AudioContextClass = window.AudioContext;
@@ -3087,8 +4197,205 @@ function showMessage(text) {
   );
 }
 
+function startSpeedRunCutscene() {
+  state.speedRunActive = true;
+  state.speedRunComplete = false;
+  state.speedRunElapsed = 0;
+  state.speedRunLaneZ = car.position.z;
+  state.speedRunStartFov = camera.fov;
+  speedRunCameraForward.set(0, 0, -1).applyQuaternion(car.quaternion);
+  camera.position
+    .copy(car.position)
+    .addScaledVector(speedRunCameraForward, 42)
+    .add(speedRunCameraFrontOffset);
+  camera.lookAt(car.position.x, car.position.y + 1, car.position.z);
+  speedRunCameraStartPosition
+    .copy(camera.position)
+    .sub(car.position)
+    .applyQuaternion(car.quaternion.clone().invert());
+  speedRunCameraStartRotation
+    .copy(car.quaternion)
+    .invert()
+    .multiply(camera.quaternion);
+  showMessage("5,000 MPH — PURSUIT INBOUND");
+}
+
+function updateSpeedRunCamera() {
+  const elapsed = state.speedRunElapsed;
+  const progress = THREE.MathUtils.clamp((elapsed - 3.2) / 3.2, 0, 1);
+  const easedProgress = THREE.MathUtils.smoothstep(progress, 0, 1);
+  speedRunCameraLocalPosition
+    .copy(speedRunCameraStartPosition)
+    .lerp(speedRunCameraTargetPosition, easedProgress)
+    .applyQuaternion(car.quaternion);
+  camera.position.copy(car.position).add(speedRunCameraLocalPosition);
+  speedRunCameraLocalRotation
+    .copy(speedRunCameraStartRotation)
+    .slerp(speedRunCameraTargetRotation, easedProgress);
+  camera.quaternion
+    .copy(car.quaternion)
+    .multiply(speedRunCameraLocalRotation);
+  camera.fov = THREE.MathUtils.lerp(
+    82,
+    78,
+    easedProgress,
+  );
+  camera.updateProjectionMatrix();
+}
+
+function placeCinematicCar(
+  actor,
+  offsetX,
+  offsetZ,
+  time,
+  delta,
+  yaw = HIGHWAY_HEADING_YAW,
+  lightsEnabled = true,
+) {
+  const x = car.position.x + offsetX;
+  actor.vehicle.visible = true;
+  actor.vehicle.position.set(
+    x,
+    highwayHeightAt(x) + 0.35,
+    HIGHWAY_CENTER_Z + offsetZ,
+  );
+  actor.vehicle.rotation.set(0, yaw, 0);
+  const flash = Math.sin(time * 17 + actor.vehicle.id) > 0;
+  actor.redLight.visible = actor.police && lightsEnabled && flash;
+  actor.blueLight.visible = actor.police && lightsEnabled && !flash;
+  for (const wheel of actor.wheels) wheel.rotation.x -= delta * 6;
+}
+
+function updateSpeedRunCutscene(delta) {
+  if (!state.speedRunActive || state.speedRunComplete) return;
+  state.speedRunElapsed += delta;
+  const time = state.speedRunElapsed;
+
+  if (time < 3.2) {
+    placeCinematicCar(
+      speedRunChaseCars[0],
+      THREE.MathUtils.lerp(92, -30, time / 3.2),
+      20,
+      time,
+      delta,
+      HIGHWAY_HEADING_YAW,
+      time >= 0.9,
+    );
+    for (let index = 1; index < speedRunChaseCars.length; index += 1) {
+      speedRunChaseCars[index].vehicle.visible = false;
+    }
+  } else {
+    speedRunChaseCars.forEach((police, index) => {
+      const offsetX = -55 - index * 64 + Math.sin(time * 0.5 + index) * 8;
+      const offsetZ = [-18, 18, -9, 9, 0][index];
+      placeCinematicCar(police, offsetX, offsetZ, time, delta);
+    });
+  }
+
+  const trafficActive = time >= 8 && time < 24;
+  speedRunTrafficCars.forEach((traffic, index) => {
+    if (!trafficActive) {
+      traffic.vehicle.visible = false;
+      return;
+    }
+    const weave = Math.sin(time * 1.8 + index * 2.2) * 14;
+    placeCinematicCar(
+      traffic,
+      110 + index * 75,
+      weave + (index - 1) * 5,
+      time,
+      delta,
+    );
+  });
+
+  const helicopterActive = time >= 18;
+  speedRunHelicopter.helicopter.visible = helicopterActive;
+  if (helicopterActive) {
+    const approach = THREE.MathUtils.clamp((time - 18) / 5, 0, 1);
+    speedRunHelicopter.helicopter.position.set(
+      car.position.x + THREE.MathUtils.lerp(80, 20, approach),
+      car.position.y + 32 + Math.sin(time * 2.2) * 2.5,
+      HIGHWAY_CENTER_Z + 48 + Math.sin(time * 0.7) * 12,
+    );
+    speedRunHelicopter.helicopter.rotation.y = HIGHWAY_HEADING_YAW;
+    speedRunHelicopter.rotor.rotation.y += delta * 28;
+  }
+
+  const roadblockActive = time >= 29;
+  const blockOffset = Math.max(
+    3.2,
+    (SPEED_RUN_CRASH_TIME - time) * SPEED_RUN_APPROACH_SPEED,
+  );
+  speedRunRoadblockCars.forEach((blocker, index) => {
+    if (!roadblockActive) {
+      blocker.vehicle.visible = false;
+      return;
+    }
+    const laneOffset = -25 + index * 5;
+    placeCinematicCar(
+      blocker,
+      blockOffset,
+      laneOffset,
+      time,
+      delta,
+      0,
+    );
+  });
+
+  if (time >= 3.2) updateSpeedRunCamera();
+  else {
+    speedRunCameraForward.set(0, 0, -1).applyQuaternion(car.quaternion);
+    camera.position
+      .copy(car.position)
+      .addScaledVector(speedRunCameraForward, 42)
+      .add(speedRunCameraFrontOffset);
+    camera.lookAt(car.position.x, car.position.y + 1, car.position.z);
+    camera.fov = THREE.MathUtils.lerp(
+      state.speedRunStartFov,
+      82,
+      THREE.MathUtils.smoothstep(time / 3.2, 0, 1),
+    );
+    camera.updateProjectionMatrix();
+  }
+
+  if (time > SPEED_RUN_CRASH_TIME - 0.5) {
+    camera.position.x += (Math.random() - 0.5) * 0.35;
+    camera.position.y += (Math.random() - 0.5) * 0.3;
+    car.rotation.z = Math.sin(time * 50) * 0.08;
+  }
+  if (time >= SPEED_RUN_CRASH_TIME) {
+    state.speedRunComplete = true;
+    state.speed = 0;
+    car.rotation.z = -0.16;
+    speedRunRoadblockCars.forEach((blocker, index) => {
+      placeCinematicCar(
+        blocker,
+        3.2,
+        -25 + index * 5,
+        time,
+        delta,
+        0,
+      );
+    });
+    speedRunFade.classList.add("active");
+    showMessage("PURSUIT ENDED");
+  }
+}
+
 function updateDayCycle(delta, time) {
-  state.dayElapsed = (state.dayElapsed + delta) % DAY_CYCLE_SECONDS;
+  const dayRate = state.speedRunActive
+    ? Math.min(
+        SPEED_RUN_MAX_DAY_RATE,
+        Math.exp(
+          Math.min(
+            state.speedRunElapsed * 0.55,
+            Math.log(SPEED_RUN_MAX_DAY_RATE),
+          ),
+        ),
+      )
+    : 1;
+  state.dayElapsed =
+    (state.dayElapsed + delta * dayRate) % DAY_CYCLE_SECONDS;
   const phasePosition = state.dayElapsed / DAY_PHASE_SECONDS;
   const phaseIndex = Math.floor(phasePosition);
   const phaseProgress = phasePosition - phaseIndex;
@@ -3142,8 +4449,12 @@ function updateDayCycle(delta, time) {
   sunlight.position.copy(car.position).addScaledVector(sunDirection, 650);
   sunlight.target.position.copy(car.position);
   renderer.toneMappingExposure = THREE.MathUtils.lerp(0.55, 1.32, 1 - night);
-  scene.fog.near = THREE.MathUtils.lerp(45, 260, 1 - night);
-  scene.fog.far = THREE.MathUtils.lerp(520, 2400, 1 - night);
+  scene.fog.near = state.speedRunActive
+    ? 100
+    : THREE.MathUtils.lerp(45, 260, 1 - night);
+  scene.fog.far = state.speedRunActive
+    ? 3200
+    : THREE.MathUtils.lerp(520, 2400, 1 - night);
 
   const nightLamp = THREE.MathUtils.smoothstep(night, 0.12, 0.48);
   materials.streetBulb.emissiveIntensity = nightLamp * 5.5;
@@ -3173,7 +4484,9 @@ function updateDayCycle(delta, time) {
     .toString()
     .padStart(2, "0");
   const seconds = (secondsLeft % 60).toString().padStart(2, "0");
-  dayPhaseDisplay.textContent = `${current.name} · ${minutes}:${seconds}`;
+  dayPhaseDisplay.textContent = state.speedRunActive
+    ? `${current.name} · ×${Math.round(dayRate)} TIME`
+    : `${current.name} · ${minutes}:${seconds}`;
 }
 
 function setHeadlights(enabled) {
@@ -3198,6 +4511,45 @@ function isPressed(...controls) {
   return controls.some(
     (control) => keys.has(control) || touchControls.has(control),
   );
+}
+
+function playTransformFlash() {
+  transformFlash.classList.remove("active");
+  void transformFlash.offsetWidth;
+  transformFlash.classList.add("active");
+}
+
+function toggleFlightMode() {
+  if (!state.started || state.falling || state.speedRunActive) return;
+  playTransformFlash();
+  if (!state.flightMode) {
+    state.flightMode = true;
+    state.flightLanding = false;
+    state.flightSpeed = Math.max(Math.abs(state.speed), 58);
+    state.flightPitch = 0;
+    state.flightRoll = 0;
+    state.flightVerticalVelocity = 3;
+    state.flightTargetAltitude = Math.max(
+      car.position.y + 32,
+      groundHeightAt(car.position.x, car.position.z) + 36,
+    );
+    state.speed = 0;
+    state.gear = 0;
+    state.lastShockwaveGear = 0;
+    state.crashed = false;
+    car.position.y = Math.max(
+      car.position.y,
+      groundHeightAt(car.position.x, car.position.z) + 4,
+    );
+    showMessage("Aircraft mode — F to begin landing.");
+  } else {
+    state.flightLanding = !state.flightLanding;
+    showMessage(
+      state.flightLanding
+        ? "Landing sequence engaged."
+        : "Landing cancelled.",
+    );
+  }
 }
 
 function collides(x, z, height = car.position.y) {
@@ -3349,6 +4701,7 @@ function updateFalling(delta) {
 }
 
 function recoverCar() {
+  if (state.speedRunActive) return;
   const groundHeight = groundHeightAt(car.position.x, car.position.z);
   car.position.y = groundHeight + 0.04;
   car.rotation.set(0, state.yaw, 0);
@@ -3372,8 +4725,28 @@ function recoverCar() {
 }
 
 function updateChaseCamera(delta, speedRatio) {
+  if (state.flightMode) {
+    const forward = flightForward;
+    const back = boostRearDirection.set(0, 0, 1).applyQuaternion(car.quaternion);
+    const localUp = boostSideDirection
+      .set(0, 1, 0)
+      .applyQuaternion(car.quaternion);
+    const targetCamera = flightCameraTarget
+      .copy(car.position)
+      .addScaledVector(back, 16)
+      .addScaledVector(flightWorldUp, 4.5);
+    camera.position.lerp(targetCamera, 1 - Math.exp(-3.2 * delta));
+    camera.up.copy(flightWorldUp).lerp(localUp, 0.28).normalize();
+    camera.lookAt(
+      car.position.x + forward.x * 8,
+      car.position.y + forward.y * 8,
+      car.position.z + forward.z * 8,
+    );
+    return;
+  }
   const speedFeel = THREE.MathUtils.clamp(
-    (Math.abs(state.speed) * 2.25) / 60,
+    ((state.flightMode ? state.flightSpeed : Math.abs(state.speed)) * 2.25) /
+      60,
     0,
     1,
   );
@@ -3409,6 +4782,74 @@ function spawnSmoke(x, z, direction) {
   );
 }
 
+function spawnBoostExhaust(side) {
+  const speed = state.flightMode ? state.flightSpeed : Math.abs(state.speed);
+  boostExhaustPosition.set(
+    state.flightMode ? side * 2.25 : side * 0.58,
+    state.flightMode ? 0.66 : 0.48,
+    state.flightMode ? 1.92 : 2.72,
+  );
+  boostExhaustPosition
+    .applyQuaternion(car.quaternion)
+    .add(car.position);
+  boostExhaustDirection
+    .set(0, 0, 1)
+    .applyQuaternion(car.quaternion)
+    .normalize();
+
+  const smoke = smokeParticles[smokeIndex];
+  smokeIndex = (smokeIndex + 1) % smokeParticles.length;
+  smoke.age = 0;
+  smoke.lifetime = 0.9 + Math.random() * 0.65;
+  smoke.mesh.visible = true;
+  smoke.mesh.position
+    .copy(boostExhaustPosition)
+    .addScaledVector(boostExhaustDirection, 0.35);
+  smoke.mesh.scale.setScalar(0.48 + Math.random() * 0.28);
+  smoke.material.opacity = 0.56;
+  boostExhaustVelocity
+    .copy(boostExhaustDirection)
+    .multiplyScalar(7 + Math.min(speed, 1200) * 0.025)
+    .add(
+      new THREE.Vector3(
+        (Math.random() - 0.5) * 1.5,
+        Math.random() * 1.2,
+        (Math.random() - 0.5) * 1.5,
+      ),
+    );
+  smoke.velocity.copy(boostExhaustVelocity);
+
+  const fire = boostFireParticles[boostFireIndex];
+  boostFireIndex = (boostFireIndex + 1) % boostFireParticles.length;
+  fire.age = 0;
+  fire.lifetime = 0.3 + Math.random() * 0.22;
+  fire.length = 1.25 + Math.random() * 0.9;
+  fire.flame.visible = true;
+  fire.core.visible = true;
+  fire.flame.position
+    .copy(boostExhaustPosition)
+    .addScaledVector(boostExhaustDirection, 0.32);
+  fire.core.position.copy(fire.flame.position);
+  fire.flame.quaternion
+    .copy(car.quaternion)
+    .multiply(boostFireOrientation);
+  fire.core.quaternion.copy(fire.flame.quaternion);
+  fire.flame.scale.set(0.68, fire.length, 0.68);
+  fire.core.scale.set(0.32, fire.length * 0.72, 0.32);
+  fire.flame.material.opacity = 0.94;
+  fire.core.material.opacity = 1;
+  fire.velocity
+    .copy(boostExhaustDirection)
+    .multiplyScalar(12 + Math.min(speed, 1200) * 0.04)
+    .add(
+      new THREE.Vector3(
+        (Math.random() - 0.5) * 2.2,
+        (Math.random() - 0.5) * 2.2,
+        (Math.random() - 0.5) * 2.2,
+      ),
+    );
+}
+
 function updateSmoke(delta) {
   for (const particle of smokeParticles) {
     if (!particle.mesh.visible) continue;
@@ -3423,42 +4864,83 @@ function updateSmoke(delta) {
   }
 }
 
+function updateBoostFireParticles(delta) {
+  for (const particle of boostFireParticles) {
+    if (!particle.flame.visible) continue;
+    particle.age += delta;
+    if (particle.age >= particle.lifetime) {
+      particle.flame.visible = false;
+      particle.core.visible = false;
+      continue;
+    }
+    const fade = 1 - particle.age / particle.lifetime;
+    particle.flame.position.addScaledVector(particle.velocity, delta);
+    particle.core.position.copy(particle.flame.position);
+    particle.flame.scale.y = particle.length * fade;
+    particle.core.scale.y = particle.length * 0.72 * fade;
+    particle.flame.material.opacity = fade * 0.94;
+    particle.core.material.opacity = fade;
+  }
+}
+
 function spawnBoostTrail(side) {
   const trail = boostTrails[boostTrailIndex];
   boostTrailIndex = (boostTrailIndex + 1) % boostTrails.length;
+  const speed = state.flightMode ? state.flightSpeed : Math.abs(state.speed);
   const length = 2.4 + Math.min(
-    Math.abs(state.speed) * 2.25,
+    speed * 2.25,
     MAX_DISPLAY_SPEED_MPH,
   ) * 0.004;
-  const rearX = Math.sin(state.yaw) * 2.55 + Math.cos(state.yaw) * side * 0.53;
-  const rearZ = Math.cos(state.yaw) * 2.55 - Math.sin(state.yaw) * side * 0.53;
-  const backX = Math.sin(state.yaw);
-  const backZ = Math.cos(state.yaw);
   trail.age = 0;
   trail.lifetime = 0.28 + Math.random() * 0.16;
   trail.mesh.visible = true;
-  trail.mesh.position.set(
-    car.position.x + rearX + backX * length * 0.5,
-    car.position.y + 0.94,
-    car.position.z + rearZ + backZ * length * 0.5,
-  );
-  trail.mesh.rotation.set(0, state.yaw, Math.sin(state.yaw) * 0.05, "YXZ");
+  if (state.flightMode) {
+    boostRearDirection
+      .set(0, 0, 1)
+      .applyQuaternion(car.quaternion);
+    boostSideDirection
+      .set(1, 0, 0)
+      .applyQuaternion(car.quaternion);
+    trail.mesh.position
+      .copy(car.position)
+      .addScaledVector(boostRearDirection, 2.8 + length * 0.5)
+      .addScaledVector(boostSideDirection, side * 2.25);
+    trail.mesh.quaternion.copy(car.quaternion);
+  } else {
+    const rearX =
+      Math.sin(state.yaw) * 2.55 + Math.cos(state.yaw) * side * 0.53;
+    const rearZ =
+      Math.cos(state.yaw) * 2.55 - Math.sin(state.yaw) * side * 0.53;
+    const backX = Math.sin(state.yaw);
+    const backZ = Math.cos(state.yaw);
+    trail.mesh.position.set(
+      car.position.x + rearX + backX * length * 0.5,
+      car.position.y + 0.94,
+      car.position.z + rearZ + backZ * length * 0.5,
+    );
+    trail.mesh.rotation.set(0, state.yaw, Math.sin(state.yaw) * 0.05, "YXZ");
+  }
   trail.mesh.scale.set(1, 1, length);
   trail.material.opacity = 0.82;
   trail.velocity.set(
-    backX * (8 + Math.abs(state.speed) * 0.12),
-    0,
-    backZ * (8 + Math.abs(state.speed) * 0.12),
+    (state.flightMode ? boostRearDirection.x : Math.sin(state.yaw)) *
+      (8 + speed * 0.12),
+    (state.flightMode ? boostRearDirection.y : 0) * (8 + speed * 0.12),
+    (state.flightMode ? boostRearDirection.z : Math.cos(state.yaw)) *
+      (8 + speed * 0.12),
   );
 }
 
 function updateBoostTrails(delta) {
-  if (state.boosting && !state.falling && !state.crashed && Math.abs(state.speed) > 15) {
+  const speed = state.flightMode ? state.flightSpeed : Math.abs(state.speed);
+  if (state.boosting && !state.falling && !state.crashed && speed > 15) {
     boostTrailTimer -= delta;
     while (boostTrailTimer <= 0) {
       spawnBoostTrail(-1);
+      spawnBoostExhaust(-1);
       spawnBoostTrail(1);
-      boostTrailTimer += 0.035;
+      spawnBoostExhaust(1);
+      boostTrailTimer += 0.025;
     }
   } else {
     boostTrailTimer = 0;
@@ -3507,7 +4989,8 @@ function updateShockwaves(delta) {
 }
 
 function updateSpeedBlur(delta) {
-  const mph = Math.abs(state.speed) * 2.25;
+  const mph =
+    (state.flightMode ? state.flightSpeed : Math.abs(state.speed)) * 2.25;
   const progress = THREE.MathUtils.clamp(
     (mph - SHOCKWAVE_START_MPH) /
       (MAX_DISPLAY_SPEED_MPH - SHOCKWAVE_START_MPH),
@@ -3518,6 +5001,17 @@ function updateSpeedBlur(delta) {
     mph >= SHOCKWAVE_START_MPH &&
     !state.falling &&
     !state.crashed;
+  const wingtipSpeedLinesVisible =
+    state.flightMode && !state.flightLanding && mph >= SHOCKWAVE_START_MPH;
+  const wingtipLineLength = 28 + progress * 92;
+  for (const streak of wingtipStreaks) {
+    streak.glow.visible = wingtipSpeedLinesVisible;
+    streak.core.visible = wingtipSpeedLinesVisible;
+    streak.glow.scale.z = wingtipLineLength;
+    streak.core.scale.z = wingtipLineLength;
+    streak.glow.material.opacity = 0.18 + progress * 0.16;
+    streak.core.material.opacity = 0.76 + progress * 0.2;
+  }
   if (mph < SHOCKWAVE_START_MPH) {
     state.lastShockwaveGear = 0;
   }
@@ -3530,9 +5024,10 @@ function updateSpeedBlur(delta) {
   }
   updateShockwaves(delta);
 
-  const opacity = visible ? 0.2 + progress * 0.34 : 0;
-  speedBlurGhost.visible = visible;
-  if (!visible) return;
+  const blurVisible = visible && !state.flightMode;
+  const opacity = blurVisible ? 0.2 + progress * 0.34 : 0;
+  speedBlurGhost.visible = blurVisible;
+  if (!blurVisible) return;
   const backX = Math.sin(state.yaw);
   const backZ = Math.cos(state.yaw);
   const blurDistance = 2.2 * (1 + progress * 2.5);
@@ -3552,8 +5047,17 @@ function updateSpeedBlur(delta) {
 function updateBackfireEffects(delta) {
   state.backfireTimer = Math.max(0, state.backfireTimer - delta);
   const fade = state.backfireTimer / 0.18;
+  const boosting =
+    !state.flightMode && state.boosting && Math.abs(state.speed) > 15;
+  state.boostFlameStrength = THREE.MathUtils.damp(
+    state.boostFlameStrength,
+    boosting ? 1 : 0,
+    boosting ? 5.5 : 3.2,
+    delta,
+  );
   for (const effect of exhaustEffects) {
-    const active = fade > 0;
+    const flameStrength = Math.max(fade, state.boostFlameStrength * 0.96);
+    const active = flameStrength > 0;
     effect.flame.visible = active;
     effect.flameCore.visible = active;
     if (!active) {
@@ -3561,16 +5065,21 @@ function updateBackfireEffects(delta) {
       continue;
     }
 
-    const flicker = 0.78 + Math.sin((0.18 - state.backfireTimer) * 90 + effect.side) * 0.22;
-    effect.flame.material.opacity = fade * flicker;
-    effect.flameCore.material.opacity = fade * 0.96;
-    effect.flame.scale.set(0.7 + fade * 0.4, 0.55 + fade * 0.85, 0.7 + fade * 0.4);
-    effect.flameCore.scale.set(
-      0.32 + fade * 0.22,
-      0.38 + fade * 0.4,
-      0.32 + fade * 0.22,
+    const flicker =
+      0.94 + Math.sin(performance.now() * 0.012 + effect.side) * 0.06;
+    effect.flame.material.opacity = flameStrength * flicker;
+    effect.flameCore.material.opacity = flameStrength * 0.96;
+    effect.flame.scale.set(
+      0.72 + flameStrength * 0.9,
+      0.62 + flameStrength * 2.2,
+      0.72 + flameStrength * 0.9,
     );
-    effect.groundFlash.intensity = fade * 26 * flicker;
+    effect.flameCore.scale.set(
+      0.36 + flameStrength * 0.45,
+      0.46 + flameStrength * 1.1,
+      0.36 + flameStrength * 0.45,
+    );
+    effect.groundFlash.intensity = flameStrength * 26 * flicker;
   }
 }
 
@@ -3579,8 +5088,220 @@ function triggerBackfire() {
   audioSystem?.backfire();
 }
 
+function updateVehicleTransform(delta) {
+  state.flightBlend = THREE.MathUtils.damp(
+    state.flightBlend,
+    state.flightMode ? 1 : 0,
+    state.flightMode ? 2.8 : 3.2,
+    delta,
+  );
+  shell.scale.setScalar(Math.max(0.001, 1 - state.flightBlend));
+  airplane.visible = state.flightBlend > 0.001;
+  airplane.scale.setScalar(Math.max(0.001, state.flightBlend));
+  airplane.position.y = state.flightBlend * 0.18;
+  updateJetEffects();
+}
+
+function updateJetEffects() {
+  const active = state.flightMode || state.flightBlend > 0.72;
+  const boostAmount = state.flightMode && state.boosting ? 1 : 0;
+  const flicker = 0.88 + Math.sin(performance.now() * 0.042) * 0.12;
+  for (const { flame, core, glow } of jetFlames) {
+    flame.visible = active;
+    core.visible = active;
+    const flameLength = (0.78 + boostAmount * 2.3) * flicker;
+    const coreLength = (0.82 + boostAmount * 1.65) * flicker;
+    flame.scale.set(
+      0.8 + boostAmount * 0.85,
+      flameLength,
+      0.8 + boostAmount * 0.85,
+    );
+    core.scale.set(
+      0.72 + boostAmount * 0.44,
+      coreLength,
+      0.72 + boostAmount * 0.44,
+    );
+    flame.position.z = 1.74 + (1.7 * flameLength) / 2;
+    core.position.z = 1.74 + (1.25 * coreLength) / 2;
+    flame.material.opacity = active ? 0.78 + boostAmount * 0.2 : 0;
+    core.material.opacity = active ? 0.9 + boostAmount * 0.1 : 0;
+    glow.intensity = active ? 2.4 + boostAmount * 18 : 0;
+  }
+}
+
+function updateFlight(delta) {
+  state.boostTimer = Math.max(0, state.boostTimer - delta);
+  const accelerating = isPressed("w", "accelerate");
+  const braking = isPressed("s", "brake");
+  const pitchInput =
+    Number(isPressed("arrowup", "climb")) -
+    Number(isPressed("arrowdown", "dive"));
+  const steering =
+    Number(isPressed("a", "arrowleft", "left")) -
+    Number(isPressed("d", "arrowright", "right"));
+  const boost = isPressed("shift") || state.boostTimer > 0;
+  if (boost && !state.wasBoosting) audioSystem?.boost();
+  state.wasBoosting = boost;
+  state.boosting = boost && state.flightSpeed > 15;
+
+  state.flightSpeed +=
+    (Number(accelerating) * 12 +
+      Number(boost) * 24 -
+      Number(braking || state.flightLanding) *
+        (state.flightLanding ? 7 : 22)) *
+    delta;
+  if (!accelerating && !boost && !braking && !state.flightLanding) {
+    state.flightSpeed = THREE.MathUtils.damp(
+      state.flightSpeed,
+      72,
+      0.6,
+      delta,
+    );
+  }
+  state.flightSpeed = THREE.MathUtils.clamp(
+    state.flightSpeed,
+    0,
+    MAX_FLIGHT_SPEED,
+  );
+
+  state.flightPitch = THREE.MathUtils.damp(
+    state.flightPitch,
+    state.flightLanding ? 0 : pitchInput * 1.52,
+    pitchInput ? 2.4 : 1.15,
+    delta,
+  );
+  state.flightRoll = THREE.MathUtils.damp(
+    state.flightRoll,
+    state.flightLanding ? 0 : steering * 0.82,
+    2.8,
+    delta,
+  );
+  state.yaw +=
+    Math.sin(state.flightRoll) *
+    THREE.MathUtils.clamp(state.flightSpeed / 48, 0, 2.1) *
+    delta;
+  car.rotation.set(state.flightPitch, state.yaw, state.flightRoll, "YXZ");
+  flightForward.set(0, 0, -1).applyQuaternion(car.quaternion);
+  car.position.addScaledVector(
+    flightForward,
+    state.flightSpeed * delta,
+  );
+
+  const lift = Math.min(
+    18,
+    state.flightSpeed * state.flightSpeed * 0.00292,
+  );
+  state.flightVerticalVelocity += (lift - 9.81) * delta;
+  const groundHeight = groundHeightAt(car.position.x, car.position.z);
+  state.flightTargetAltitude = Math.max(
+    state.flightTargetAltitude,
+    groundHeight + 30,
+  );
+  if (state.flightLanding) {
+    state.flightVerticalVelocity = THREE.MathUtils.damp(
+      state.flightVerticalVelocity,
+      -5.5,
+      1.25,
+      delta,
+    );
+  } else {
+    const altitudeError = state.flightTargetAltitude - car.position.y;
+    const targetVerticalSpeed = THREE.MathUtils.clamp(
+      altitudeError * 0.8,
+      -8,
+      8,
+    );
+    state.flightVerticalVelocity = THREE.MathUtils.damp(
+      state.flightVerticalVelocity,
+      targetVerticalSpeed,
+      8,
+      delta,
+    );
+  }
+  car.position.y +=
+    (flightForward.y * state.flightSpeed + state.flightVerticalVelocity) *
+    delta;
+
+  car.position.x = THREE.MathUtils.clamp(
+    car.position.x,
+    -worldHalfWidth + 3,
+    worldHalfWidth - 3,
+  );
+  car.position.z = THREE.MathUtils.clamp(
+    car.position.z,
+    southBoundary + 4,
+    northBoundary - 4,
+  );
+  if (car.position.y <= groundHeight + 1.55) {
+    if (state.flightLanding) {
+      car.position.y = groundHeight + 0.04;
+      state.flightMode = false;
+      state.flightLanding = false;
+      state.flightPitch = 0;
+      state.flightRoll = 0;
+      state.flightVerticalVelocity = 0;
+      state.flightSpeed = 0;
+      state.speed = 0;
+      state.gear = 0;
+      state.lastShockwaveGear = 0;
+      state.yaw = car.rotation.y;
+      car.rotation.set(0, state.yaw, 0);
+      showMessage("Landed. Press F to take off again.");
+      playTransformFlash();
+    } else {
+      car.position.y = groundHeight + 1.55;
+      state.flightVerticalVelocity = Math.max(
+        0,
+        state.flightVerticalVelocity,
+      );
+    }
+  }
+
+  const speedMph = Math.round(
+    Math.min(state.flightSpeed * 2.25, MAX_FLIGHT_SPEED_MPH),
+  );
+  state.gear = Math.min(
+    GEARS,
+    Math.max(0, Math.ceil(speedMph / MPH_PER_GEAR)),
+  );
+  speedDisplay.textContent = String(speedMph).padStart(3, "0");
+  gearDisplay.textContent = "AIR";
+  const gearProgress =
+    state.gear > 0
+      ? (speedMph - (state.gear - 1) * MPH_PER_GEAR) / MPH_PER_GEAR
+      : 0;
+  audioSystem?.update(
+    state.flightSpeed,
+    accelerating,
+    boost,
+    false,
+    gearProgress,
+    0,
+  );
+  state.distance += state.flightSpeed * delta;
+  updateChaseCamera(
+    delta,
+    THREE.MathUtils.clamp(state.flightSpeed / 18, 0, 1),
+  );
+  districtDisplay.textContent =
+    car.position.z < -1350 && Math.abs(car.position.x) < 300
+      ? "THE DAM"
+      : car.position.z < -800
+        ? "MOUNTAIN PASS"
+        : car.position.z < -320 && car.position.x > 40
+          ? "SUNSET BEACH"
+          : car.position.z < -320 && car.position.x < -250
+            ? "WEST BEACH"
+            : "NEON COAST";
+}
+
 function updateDriving(delta) {
   if (!state.started) return;
+  if (state.speedRunComplete) return;
+  if (state.flightMode) {
+    updateFlight(delta);
+    return;
+  }
   if (state.falling) {
     updateFalling(delta);
     updateChaseCamera(delta, Math.min(Math.abs(state.speed) / 18, 1));
@@ -3591,16 +5312,30 @@ function updateDriving(delta) {
     updateChaseCamera(delta, 0);
     return;
   }
-  const accelerating = isPressed("w", "arrowup", "accelerate");
-  const braking = isPressed("s", "arrowdown", "brake");
-  const steering =
-    Number(isPressed("a", "arrowleft", "left")) -
-    Number(isPressed("d", "arrowright", "right"));
-  const handbrake = isPressed(" ", "space");
+  highwayRebaseOffset = 0;
+  const frameStartX = car.position.x;
+  if (state.speedRunActive) {
+    car.position.z = state.speedRunLaneZ;
+    state.yaw = HIGHWAY_HEADING_YAW;
+    state.lateralSpeed = 0;
+  }
+  const onInfiniteHighway = updateInfiniteHighway();
+  const accelerating =
+    state.speedRunActive || isPressed("w", "arrowup", "accelerate");
+  const braking =
+    !state.speedRunActive && isPressed("s", "arrowdown", "brake");
+  const steering = state.speedRunActive
+    ? 0
+    : Number(isPressed("a", "arrowleft", "left")) -
+      Number(isPressed("d", "arrowright", "right"));
+  const handbrake = !state.speedRunActive && isPressed(" ", "space");
   const speedBeforeThrottle = state.speed;
   state.boostTimer = Math.max(0, state.boostTimer - delta);
-  const boost = isPressed("shift") || state.boostTimer > 0;
-  const maxSpeed = MAX_DRIVE_SPEED;
+  const boost =
+    state.speedRunActive || isPressed("shift") || state.boostTimer > 0;
+  const maxSpeed =
+    (onInfiniteHighway ? MAX_CAR_SPEED_MPH : MAX_REGULAR_ROAD_SPEED_MPH) /
+    2.25;
   state.boosting = boost && Math.abs(state.speed) > 15;
   if (boost && !state.wasBoosting) audioSystem?.boost();
   state.wasBoosting = boost;
@@ -3615,7 +5350,13 @@ function updateDriving(delta) {
     state.speed *= Math.exp(-0.54 * delta);
   }
 
-  state.speed = THREE.MathUtils.clamp(state.speed, -16, maxSpeed);
+  if (state.speedRunActive) {
+    state.speed = MAX_CAR_SPEED;
+  } else if (!onInfiniteHighway && state.speed > maxSpeed) {
+    state.speed = THREE.MathUtils.damp(state.speed, maxSpeed, 1.6, delta);
+  } else {
+    state.speed = THREE.MathUtils.clamp(state.speed, -16, maxSpeed);
+  }
   if (handbrake) state.speed *= Math.exp(-0.32 * delta);
   const decelerating =
     !accelerating &&
@@ -3661,7 +5402,23 @@ function updateDriving(delta) {
   );
   if (state.drift > 0.25 && !state.wasDrifting) audioSystem?.driftStart();
   state.wasDrifting = state.drift > 0.25;
-  if (Math.abs(state.speed) > 0.6) {
+  if (onInfiniteHighway && state.speed > 0) {
+    if (steering !== 0) {
+      state.yaw += steering * speedRatio * delta * (handbrake ? 1.35 : 1.1);
+      const headingOffset = Math.atan2(
+        Math.sin(state.yaw - HIGHWAY_HEADING_YAW),
+        Math.cos(state.yaw - HIGHWAY_HEADING_YAW),
+      );
+      state.yaw =
+        HIGHWAY_HEADING_YAW + THREE.MathUtils.clamp(headingOffset, -0.95, 0.95);
+    } else {
+      const headingOffset = Math.atan2(
+        Math.sin(state.yaw - HIGHWAY_HEADING_YAW),
+        Math.cos(state.yaw - HIGHWAY_HEADING_YAW),
+      );
+      state.yaw -= headingOffset * (1 - Math.exp(-7 * delta));
+    }
+  } else if (Math.abs(state.speed) > 0.6) {
     state.yaw +=
       steering *
       speedRatio *
@@ -3673,7 +5430,7 @@ function updateDriving(delta) {
     state.lateralSpeed +=
       -steering *
       speedRatio *
-      (handbrake ? 58 : 24) *
+      (onInfiniteHighway ? (handbrake ? 18 : 8) : handbrake ? 58 : 24) *
       delta *
       Math.sign(state.speed);
   }
@@ -3701,6 +5458,15 @@ function updateDriving(delta) {
   const velocityZ = forwardZ * state.speed + rightZ * state.lateralSpeed;
   car.position.x += velocityX * delta;
   car.position.z += velocityZ * delta;
+  if (state.highwayMode || car.position.x >= HIGHWAY_START_X) {
+    const laneOffset = car.position.z - HIGHWAY_CENTER_Z;
+    if (Math.abs(laneOffset) > HIGHWAY_LANE_LIMIT) {
+      car.position.z =
+        HIGHWAY_CENTER_Z + Math.sign(laneOffset) * HIGHWAY_LANE_LIMIT;
+      state.lateralSpeed = 0;
+    }
+  }
+  const onInfiniteHighwayAfterMove = updateInfiniteHighway();
   const groundHeight = groundHeightAt(car.position.x, car.position.z);
   const nearestTrack = nearestTrackPoint(car.position.x, car.position.z);
   const roadHeight = nearestTrack.point.y;
@@ -3715,8 +5481,8 @@ function updateDriving(delta) {
     followingGroundRamp ||
     ((car.position.y > groundHeight + 2 || wasOnElevatedRoad) &&
       Math.abs(car.position.y - roadHeight) < 28);
-  const onRoad =
-    nearestTrack.distance < roadWidth / 2 + 1.5 && roadHeightMatchesCar;
+  const onRoad = onInfiniteHighwayAfterMove ||
+    (nearestTrack.distance < roadWidth / 2 + 1.5 && roadHeightMatchesCar);
   const leftElevatedRoad =
     !onRoad &&
     car.position.y > groundHeight + 2 &&
@@ -3730,8 +5496,15 @@ function updateDriving(delta) {
     return;
   }
 
-  const targetHeight = onRoad ? roadHeight : groundHeight;
-  if (collides(car.position.x, car.position.z, targetHeight + 0.04)) {
+  const targetHeight = onInfiniteHighwayAfterMove
+    ? highwayHeightAt(car.position.x) + 0.22
+    : onRoad
+      ? roadHeight
+      : groundHeight;
+  if (
+    !onInfiniteHighwayAfterMove &&
+    collides(car.position.x, car.position.z, targetHeight + 0.04)
+  ) {
     car.position.x = previousX;
     car.position.z = previousZ;
     state.speed *= -0.16;
@@ -3776,7 +5549,7 @@ function updateDriving(delta) {
     : 0;
 
   car.position.y = onRoad
-    ? targetHeight + 0.04
+    ? targetHeight + (onInfiniteHighwayAfterMove ? 0 : 0.04)
     : THREE.MathUtils.damp(car.position.y, targetHeight + 0.04, 14, delta);
   audioSystem?.update(
     state.speed,
@@ -3788,14 +5561,18 @@ function updateDriving(delta) {
   );
 
   state.distance += Math.hypot(
-    car.position.x - previousX,
+    car.position.x - frameStartX - highwayRebaseOffset,
     car.position.z - previousZ,
   );
   const tangent = onRoad ? nearestTrack.tangent : null;
-  const roadPitch = tangent
-    ? Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z)) *
-      (state.speed < -0.5 ? -1 : 1)
-    : 0;
+  const roadPitch = onInfiniteHighwayAfterMove
+    ? car.position.x < HIGHWAY_RAMP_END_X
+      ? Math.atan(HIGHWAY_RAMP_SLOPE)
+      : 0
+    : tangent
+      ? Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z)) *
+        (state.speed < -0.5 ? -1 : 1)
+      : 0;
   state.pitch = THREE.MathUtils.damp(state.pitch, roadPitch, 7, delta);
   state.bodyPitch = THREE.MathUtils.damp(
     state.bodyPitch,
@@ -3839,7 +5616,16 @@ function updateDriving(delta) {
     smokeTimer = 0;
   }
 
-  updateChaseCamera(delta, speedRatio);
+  if (!state.speedRunActive) {
+    updateChaseCamera(delta, speedRatio);
+  }
+  if (
+    onInfiniteHighwayAfterMove &&
+    speedMph >= MAX_CAR_SPEED_MPH - 0.01 &&
+    !state.speedRunActive
+  ) {
+    startSpeedRunCutscene();
+  }
   const mph = Math.round(
     Math.min(
       Math.abs(state.speed) * 2.25,
@@ -3854,8 +5640,9 @@ function updateDriving(delta) {
         ? String(state.gear)
         : "P";
 
-  districtDisplay.textContent =
-    car.position.z < -1350 && Math.abs(car.position.x) < 300
+  districtDisplay.textContent = state.highwayMode
+    ? "INFINITE SPEEDWAY"
+    : car.position.z < -1350 && Math.abs(car.position.x) < 300
       ? "THE DAM"
       : car.position.z < -800
         ? "MOUNTAIN PASS"
@@ -3871,11 +5658,14 @@ function frame(time) {
   const delta = Math.min((time - previousTime) / 1000 || 0, 0.05);
   previousTime = time;
   updateDriving(delta);
+  updateSpeedRunCutscene(delta);
+  updateVehicleTransform(delta);
   updateSpeedBlur(delta);
   if (state.started) updateTraffic(route, delta);
   updatePedestrians(delta);
   updateBeachWaves(delta);
   updateBoostTrails(delta);
+  updateBoostFireParticles(delta);
   updateBackfireEffects(delta);
   updateDayCycle(delta, time);
   updateSmoke(delta);
@@ -3951,6 +5741,7 @@ document.addEventListener("keydown", (event) => {
     state.manualLights = true;
     setHeadlights(!state.lightsOn);
   }
+  if (key === "f" && !event.repeat) toggleFlightMode();
   if (key === "r" && !event.repeat && state.crashed) recoverCar();
   keys.add(key);
 });
@@ -3967,6 +5758,10 @@ for (const button of document.querySelectorAll("[data-control]")) {
   const control = button.dataset.control;
   button.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (control === "flight-toggle") {
+      toggleFlightMode();
+      return;
+    }
     touchControls.add(control);
     button.setPointerCapture(event.pointerId);
   });
