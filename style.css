@@ -6870,6 +6870,21 @@ body.portfolio-page #custom-games .neon-coast-link:hover {
   box-shadow: 0 12px 28px rgba(24, 126, 158, 0.22);
 }
 
+body.portfolio-page #custom-games .highway-weave-link {
+  color: #dcfffb;
+  background:
+    linear-gradient(rgba(5, 12, 24, 0.28), rgba(5, 12, 24, 0.58)),
+    linear-gradient(115deg, #153a49, #111626 52%, #43203e);
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
+}
+
+body.portfolio-page #custom-games .highway-weave-link:hover {
+  color: #fff;
+  background: linear-gradient(115deg, #17626a, #17223b 52%, #762647);
+  border-color: #66f1e7;
+  box-shadow: 0 12px 28px rgba(36, 201, 190, 0.24);
+}
+
 body.portfolio-page #custom-games a::before {
   content: "";
   position: absolute;

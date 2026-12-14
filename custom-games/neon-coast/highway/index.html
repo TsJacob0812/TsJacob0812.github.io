@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090c16" />
+    <meta name="description" content="Weave through neon-lit highway traffic, bank your distance, and build a garage of faster cars in Neon Coast: Highway Weave." />
+    <title>Highway Weave — Neon Coast</title>
+    <link rel="stylesheet" href="highway.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="highway.js"></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="highway-view" aria-label="A 3D view down a neon coastal highway"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="back-link" href="../">← NEON COAST</a>
+        <div class="wordmark"><span>NC</span><strong>HIGHWAY WEAVE</strong></div>
+        <div class="wallet"><span>GARAGE BANK</span><strong id="bank">$0</strong></div>
+      </header>
+
+      <section class="race-hud" aria-label="Run stats">
+        <div><span class="hud-label">SPEED</span><strong id="speed">000</strong><small>MPH</small></div>
+        <div class="hud-stat"><span class="hud-label">DISTANCE</span><strong><span id="distance">0.00</span><small> MI</small></strong></div>
+        <div class="hud-stat"><span class="hud-label">RUN EARNINGS</span><strong id="earnings">$0</strong></div>
+        <div class="nitro-stat"><span class="hud-label">NITRO</span><strong id="nitro-label">OFF</strong><span class="nitro-track"><i id="nitro-fill"></i></span></div>
+      </section>
+
+      <button class="camera-toggle" id="camera-toggle" type="button" aria-pressed="false" aria-label="Switch to first-person camera">CHASE CAM <span aria-hidden="true">◉</span></button>
+      <button class="stance-toggle" id="stance-toggle" type="button" aria-pressed="false" aria-label="Lower the car and enable scrape sparks">LOWRIDE <kbd>L</kbd></button>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="crash-flash" id="crash-flash" aria-hidden="true"></div>
+      <section class="start-screen" id="start-screen" aria-labelledby="game-title">
+        <div class="intro-card">
+          <p class="eyebrow">NEON COAST · ENDLESS RUN</p>
+          <h1 id="game-title">Own the<br /><em>open road.</em></h1>
+          <p class="intro-copy">Thread the gaps, chase the coast, and turn every mile into a better machine.</p>
+          <div class="garage-heading"><span>YOUR GARAGE</span><span id="garage-count">1 CAR</span></div>
+          <div class="garage-tabs" role="tablist" aria-label="Garage and tuning">
+            <button type="button" class="garage-tab active" role="tab" aria-selected="true" aria-controls="garage-panel-cars" data-shop-tab="cars">CAR LOT</button>
+            <button type="button" class="garage-tab" role="tab" aria-selected="false" aria-controls="garage-panel-build" data-shop-tab="build">TUNE & PARTS</button>
+          </div>
+          <section class="shop-panel" id="garage-panel-cars" role="tabpanel" aria-label="Car lot">
+            <div class="garage" id="garage" aria-label="Choose or unlock a car"></div>
+          </section>
+          <section class="shop-panel" id="garage-panel-build" role="tabpanel" aria-label="Upgrade and customize your car" hidden>
+            <p class="build-summary" id="build-summary"></p>
+            <h2 class="shop-section-title">PERFORMANCE</h2>
+            <div class="shop-list" id="upgrade-shop"></div>
+            <h2 class="shop-section-title">ATTACHMENTS</h2>
+            <div class="shop-list" id="attachment-shop"></div>
+          </section>
+          <button class="drive-button" id="drive-button" type="button">START YOUR RUN <span aria-hidden="true">→</span></button>
+          <p class="controls-hint"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> HOLD TO STEER <span>·</span> <kbd>↓</kbd> BRAKE <span>·</span> <kbd>SPACE</kbd> NITRO <span>·</span> <kbd>V</kbd> CAMERA <span>·</span> <kbd>L</kbd> LOWRIDE</p>
+        </div>
+      </section>
+
+      <div class="touch-steering" aria-label="Touch steering">
+        <button type="button" data-steer="-1" aria-label="Steer left">←</button>
+        <button type="button" data-boost aria-label="Hold to use nitro">N2O</button>
+        <button type="button" data-steer="1" aria-label="Steer right">→</button>
+      </div>
+      <div class="bottom-caption"><span>COASTAL EXPRESSWAY</span><span>STAY SHARP · STAY IN THE FLOW</span></div>
+    </main>
+  </body>
+</html>

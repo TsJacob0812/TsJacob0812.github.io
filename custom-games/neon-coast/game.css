@@ -112,6 +112,36 @@ button {
   border-color: var(--cool);
 }
 
+.highway-launch {
+  position: absolute;
+  z-index: 5;
+  top: 63px;
+  right: 20px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 82, 109, 0.72);
+  background: rgba(11, 16, 27, 0.88);
+  box-shadow: 0 0 20px rgba(255, 82, 109, 0.12);
+  color: #ffe8ec;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.highway-launch:hover,
+.highway-launch:focus-visible {
+  border-color: var(--cool);
+  box-shadow: 0 0 24px rgba(100, 231, 242, 0.24);
+  color: var(--cool);
+}
+
+.highway-launch span {
+  margin-left: 5px;
+  color: var(--hot);
+}
+
 .eyebrow,
 .hud-label {
   color: #ff977e;
@@ -697,6 +727,13 @@ kbd {
     right: 12px;
     min-height: 40px;
     padding: 0 12px;
+  }
+
+  .highway-launch {
+    top: 10px;
+    right: 72px;
+    padding: 8px 10px;
+    font-size: 0.58rem;
   }
 
   .speedometer strong {
